@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block title %}Document Admin{% endblock %}
+
+{% block head_extra %}
+<style>
+.upload-zone {
+  border: 2.5px dashed var(--rag-border);
+  border-radius: 16px;
+  padding: 2.5rem;
+  text-align: center;
+  background: var(--rag-surface);
+  transition: border-color .25s, background .25s;
+  cursor: pointer;
+}
+.upload-zone.drag-over {
+  border-color: var(--rag-primary);
+  background: #e3f2fd;
+}
+.upload-zone .upload-icon { font-size: 3rem; color: var(--rag-primary-lt); }
+.upload-zone h5 { font-weight: 700; color: var(--rag-text); margin-top: .75rem; }
+.upload-zone p  { font-size: .88rem; color: #78909c; margin: 0; }
+
+/* progress log */
+.progress-log {
+  background: #0d1117;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  height: 320px;
+  overflow-y: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .8rem;
+  line-height: 1.8;
+  color: #c9d1d9;
+  scroll-behavior: smooth;
+}
+.log-line { padding: 1px 0; }
+.log-line.step   { color: #58a6ff; }
+.log-line.ok     { color: #3fb950; }
+.log-line.done   { color: #f0f6fc; font-weight: 700; }
+.log-line.error  { color: #f85149; }
+.log-line.info   { color: #d2a8ff; }
+
+/* collection cards */
+.col-card {
+  background: #fff;
+  border: 1px solid var(--rag-border);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  display: flex; align-items: center; gap: 1rem;
+}
+.col-card .col-icon {
+  width: 40px; height: 40px;
+  background: var(--rag-surface);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.2rem; color: var(--rag-primary);
+}
+.col-card .col-name { font-weight: 700; font-size: .9rem; color: var(--rag-text); }
+.col-card .col-meta { font-size: .78rem; color: var(--rag-text-muted); }
+
+.step-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  font-weight: 800; font-size: .8rem; color: #fff;
+  background: var(--rag-primary); flex-shrink: 0;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-3 mb-4">
+  <div style="width:52px;height:52px;background:var(--rag-surface-2);border:2px solid var(--rag-border);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;">
+    🗂️
+  </div>
+  <div>
+    <h1 class="section-heading mb-0">Document <span>Admin</span></h1>
+    <p class="text-muted mb-0" style="font-size:.88rem;">Upload PDF / Word documents, trigger the RAG pipeline and inspect indexed collections.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+
+  <!-- ── Left: Upload ─────────────────────────────────────────────────── -->
+  <div class="col-lg-6">
+    <div class="rag-card h-100">
+      <div class="rag-card-header">
+        <div class="rag-card-icon">📤</div>
+        <div>
+          <p class="rag-card-title">Upload Document</p>
+          <p class="rag-card-sub">PDF or DOCX &nbsp;·&nbsp; max 50 MB</p>
+        </div>
+      </div>
+      <hr class="rag-divider" />
+
+      <!-- Drag-drop zone -->
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">☁️</div>
+        <h5>Drag &amp; Drop your document here</h5>
+        <p>or click to browse &mdash; PDF, DOC, DOCX supported</p>
+        <input type="file" id="fileInput" accept=".pdf,.doc,.docx" class="d-none" />
+      </div>
+
+      <!-- Selected file info -->
+      <div id="fileInfo" class="d-none mt-3 p-3 rounded-3" style="background:var(--rag-surface-2);border:1px solid var(--rag-border);">
+        <div class="d-flex align-items-center gap-2">
+          <span id="fileIcon" style="font-size:1.5rem;">📄</span>
+          <div class="flex-grow-1 overflow-hidden">
+            <div class="fw-700" id="fileName" style="color:var(--rag-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+            <div class="text-muted" id="fileSize" style="font-size:.8rem;"></div>
+          </div>
+          <button class="btn btn-sm" style="background:#f8d7da;color:#c62828;border:none;border-radius:8px;" onclick="clearFile()">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Upload + Process button -->
+      <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-rag flex-grow-1" id="uploadBtn" onclick="startUpload()" disabled>
+          <i class="bi bi-cloud-upload me-2"></i>Upload &amp; Process Document
+        </button>
+      </div>
+
+      <!-- How it works mini-steps -->
+      <div class="mt-4">
+        <p class="fw-700 mb-2" style="font-size:.85rem;color:var(--rag-text-muted);text-transform:uppercase;letter-spacing:.5px;">What happens next</p>
+        <div class="d-flex flex-column gap-2">
+          {% for step, label in [
+            ('1','Parse — extract raw text from PDF/DOCX'),
+            ('2','Chunk — split into 500-word overlapping segments'),
+            ('3','Embed — encode each chunk with MiniLM-L6 (384d)'),
+            ('4','Store — persist vectors + metadata in ChromaDB'),
+          ] %}
+          <div class="d-flex align-items-center gap-2">
+            <span class="step-badge">{{ step }}</span>
+            <span style="font-size:.84rem;color:#546e7a;">{{ label }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Right: Progress log ───────────────────────────────────────────── -->
+  <div class="col-lg-6">
+    <div class="rag-card h-100">
+      <div class="rag-card-header">
+        <div class="rag-card-icon">⚡</div>
+        <div>
+          <p class="rag-card-title">Live Processing Log</p>
+          <p class="rag-card-sub">SSE-streamed pipeline output</p>
+        </div>
+      </div>
+      <hr class="rag-divider" />
+
+      <!-- Status bar -->
+      <div class="mb-2 d-flex align-items-center gap-2">
+        <div id="statusDot" style="width:10px;height:10px;border-radius:50%;background:#78909c;flex-shrink:0;transition:background .3s;"></div>
+        <span id="statusText" style="font-size:.83rem;color:#546e7a;">Waiting for upload…</span>
+        <div id="spinner" class="spinner-border spinner-border-sm ms-auto d-none" style="color:var(--rag-primary);"></div>
+      </div>
+
+      <!-- Log scroll area -->
+      <div class="progress-log" id="progressLog">
+        <div class="log-line info">✦ RAG Explainer — Document Processing Console</div>
+        <div class="log-line info">✦ Upload a PDF or DOCX file to begin.</div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="mt-2">
+        <div class="progress" style="height:6px;border-radius:4px;">
+          <div class="progress-bar progress-bar-striped progress-bar-animated"
+               id="progressBar" role="progressbar"
+               style="width:0%;background:linear-gradient(to right,var(--rag-primary),var(--rag-accent));">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Indexed Collections ───────────────────────────────────────────── -->
+  <div class="col-12">
+    <div class="rag-card">
+      <div class="rag-card-header">
+        <div class="rag-card-icon">🗄️</div>
+        <div>
+          <p class="rag-card-title">Indexed Collections</p>
+          <p class="rag-card-sub">ChromaDB vector collections available for chat</p>
+        </div>
+        <button class="btn btn-sm ms-auto" style="background:var(--rag-surface-2);border:1px solid var(--rag-border);border-radius:8px;font-weight:600;font-size:.8rem;" onclick="refreshCollections()">
+          <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </button>
+      </div>
+      <hr class="rag-divider" />
+
+      <div id="collectionsGrid" class="row g-2">
+        {% if collections %}
+          {% for c in collections %}
+          <div class="col-md-4 col-lg-3">
+            <div class="col-card">
+              <div class="col-icon">📁</div>
+              <div>
+                <div class="col-name">{{ c }}</div>
+                <div class="col-meta">ChromaDB collection</div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="col-12">
+            <div class="text-center py-4 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2" style="opacity:.4;"></i>
+              No collections yet — upload a document to create one.
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const zone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const uploadBtn = document.getElementById('uploadBtn');
+let selectedFile = null;
+
+// Drag-drop handlers
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag-over');
+  if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) selectFile(fileInput.files[0]); });
+
+function selectFile(f) {
+  const allowed = ['.pdf','.doc','.docx'];
+  const ext = f.name.split('.').pop().toLowerCase();
+  if (!allowed.includes('.' + ext)) { showToast('Only PDF / DOCX supported', 'error'); return; }
+  selectedFile = f;
+  document.getElementById('fileInfo').classList.remove('d-none');
+  document.getElementById('fileName').textContent = f.name;
+  document.getElementById('fileSize').textContent = (f.size / 1024 / 1024).toFixed(2) + ' MB';
+  document.getElementById('fileIcon').textContent = ext === 'pdf' ? '📕' : '📘';
+  uploadBtn.removeAttribute('disabled');
+}
+
+function clearFile() {
+  selectedFile = null; fileInput.value = '';
+  document.getElementById('fileInfo').classList.add('d-none');
+  uploadBtn.setAttribute('disabled','');
+}
+
+// ── Upload & process ────────────────────────────────────────────────────
+async function startUpload() {
+  if (!selectedFile) return;
+  uploadBtn.setAttribute('disabled','');
+  setStatus('uploading', '⬆️ Uploading file…');
+  clearLog();
+  appendLog('📦 Uploading «' + selectedFile.name + '»…', 'step');
+
+  const fd = new FormData();
+  fd.append('document', selectedFile);
+
+  try {
+    const res = await fetch('/admin/upload', { method:'POST', body:fd });
+    const data = await res.json();
+    if (!res.ok || data.error) { appendLog('❌ ' + (data.error || 'Upload failed'), 'error'); setStatus('error', 'Upload failed'); return; }
+    appendLog('✅ Uploaded successfully → «' + data.filename + '»', 'ok');
+    startProcessing(data.filename);
+  } catch(e) {
+    appendLog('❌ Network error: ' + e.message, 'error');
+    setStatus('error', 'Upload error');
+    uploadBtn.removeAttribute('disabled');
+  }
+}
+
+function startProcessing(filename) {
+  setStatus('processing', '⚙️ Processing…');
+  setProgress(5);
+  appendLog('⚡ Starting RAG pipeline via SSE…', 'info');
+
+  const es = new EventSource('/admin/process?filename=' + encodeURIComponent(filename));
+  let pct = 10;
+
+  es.addEventListener('progress', e => {
+    appendLog(e.data, 'step');
+    pct = Math.min(pct + 15, 90);
+    setProgress(pct);
+  });
+  es.addEventListener('done', e => {
+    appendLog(e.data, 'done');
+    setProgress(100);
+    setStatus('done', '✅ Done!');
+    es.close();
+    document.getElementById('spinner').classList.add('d-none');
+    showToast('Document processed and indexed!', 'success');
+    setTimeout(refreshCollections, 500);
+    uploadBtn.removeAttribute('disabled');
+  });
+  es.addEventListener('error', e => {
+    if (e.data) appendLog(e.data, 'error');
+    setStatus('error', '❌ Error');
+    es.close();
+    document.getElementById('spinner').classList.add('d-none');
+    uploadBtn.removeAttribute('disabled');
+  });
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────
+function appendLog(msg, cls='') {
+  const log = document.getElementById('progressLog');
+  const line = document.createElement('div');
+  line.className = 'log-line ' + cls;
+  line.textContent = msg;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('progressLog').innerHTML = '';
+}
+
+function setProgress(pct) {
+  document.getElementById('progressBar').style.width = pct + '%';
+}
+
+function setStatus(state, msg) {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  const spin = document.getElementById('spinner');
+  const colors = { uploading:'#1976d2', processing:'#e65100', done:'#2e7d32', error:'#c62828', idle:'#78909c' };
+  dot.style.background = colors[state] || colors.idle;
+  txt.textContent = msg;
+  if (state === 'processing' || state === 'uploading') spin.classList.remove('d-none');
+  else spin.classList.add('d-none');
+}
+
+async function refreshCollections() {
+  const res  = await fetch('/admin/collections');
+  const data = await res.json();
+  const grid = document.getElementById('collectionsGrid');
+  if (!data.collections || !data.collections.length) {
+    grid.innerHTML = `<div class="col-12"><div class="text-center py-4 text-muted">
+      <i class="bi bi-inbox fs-2 d-block mb-2" style="opacity:.4;"></i>No collections yet.</div></div>`;
+    return;
+  }
+  grid.innerHTML = data.collections.map(c => `
+    <div class="col-md-4 col-lg-3">
+      <div class="col-card">
+        <div class="col-icon">📁</div>
+        <div><div class="col-name">${c}</div><div class="col-meta">ChromaDB collection</div></div>
+      </div>
+    </div>`).join('');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,57 @@
+{
+  "realm": "rag-explainer",
+  "displayName": "RAG Explainer",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      { "name": "rag-admin", "description": "Can upload documents and access admin panel" },
+      { "name": "rag-user",  "description": "Can use the RAG chat interface" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "rag-explainer-app",
+      "name": "RAG Explainer Application",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5000/*"],
+      "webOrigins": ["http://localhost:5000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocol": "openid-connect",
+      "fullScopeAllowed": true
+    }
+  ],
+  "users": [
+    {
+      "username": "admin.rag",
+      "email": "admin@ragexplainer.local",
+      "firstName": "Admin",
+      "lastName": "RAG",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
+      "realmRoles": ["rag-admin", "rag-user"]
+    },
+    {
+      "username": "user.rag",
+      "email": "user@ragexplainer.local",
+      "firstName": "Regular",
+      "lastName": "User",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "user123", "temporary": false }],
+      "realmRoles": ["rag-user"]
+    }
+  ]
+}

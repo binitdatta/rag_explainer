@@ -1,0 +1,995 @@
+{% extends "base.html" %}
+{% block title %}Home — RAG Explained{% endblock %}
+
+{% block head_extra %}
+<style>
+/* ── Hero ─────────────────────────────────────────────────────── */
+.hero-banner {
+  background: linear-gradient(135deg,#0d47a1 0%,#1976d2 55%,#00acc1 100%);
+  border-radius: 20px;
+  padding: 3rem 2.5rem;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 2.5rem;
+}
+.hero-banner::before {
+  content:'';
+  position:absolute; inset:0;
+  background: radial-gradient(circle at 80% 50%, rgba(255,255,255,.08) 0%, transparent 60%);
+}
+.hero-banner h1 { font-size:2.4rem; font-weight:800; letter-spacing:-1px; }
+.hero-banner p  { font-size:1.05rem; opacity:.88; max-width:620px; }
+.hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600;
+  margin-bottom:1rem;
+}
+
+/* ── Concept cards ────────────────────────────────────────────── */
+.concept-card {
+  border-radius:16px;
+  border:1px solid var(--rag-border);
+  background:#fff;
+  padding:1.5rem;
+  height:100%;
+  transition: transform .2s, box-shadow .2s;
+  position:relative; overflow:hidden;
+  display:flex; flex-direction:column;
+}
+.concept-card::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:4px;
+  background: linear-gradient(to right, var(--rag-primary), var(--rag-accent));
+}
+.concept-card:hover { transform:translateY(-4px); box-shadow:0 8px 28px rgba(21,101,192,.14); }
+.concept-icon {
+  width:52px; height:52px;
+  border-radius:14px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.5rem;
+  margin-bottom:1rem;
+}
+.concept-card h5 { font-weight:700; font-size:1rem; color:var(--rag-text); }
+.concept-card p  { font-size:.88rem; color:#546e7a; line-height:1.65; margin:0; }
+
+/* ── Example box inside cards ─────────────────────────────────── */
+.example-box {
+  margin-top: auto;
+  padding-top: .85rem;
+}
+.example-box-inner {
+  background: linear-gradient(135deg, #f0f4ff 0%, #e8f5e9 100%);
+  border: 1px solid #c5cae9;
+  border-radius: 10px;
+  padding: .75rem 1rem;
+}
+.example-label {
+  display: inline-flex; align-items: center; gap: .35rem;
+  font-size: .7rem; font-weight: 800; letter-spacing: .6px;
+  text-transform: uppercase; color: #1565c0;
+  margin-bottom: .4rem;
+}
+.example-text {
+  font-size: .82rem; color: #37474f; line-height: 1.6;
+}
+.example-text strong { color: #1565c0; }
+.example-arrow {
+  display: flex; align-items: center; gap: .4rem;
+  font-size: .78rem; color: #546e7a; margin-top: .35rem;
+  padding-top: .35rem;
+  border-top: 1px dashed #c5cae9;
+}
+.example-arrow .arr-badge {
+  display:inline-block;
+  background: #1565c0; color:#fff;
+  border-radius:6px; padding:1px 7px;
+  font-size:.7rem; font-weight:700;
+  flex-shrink:0;
+}
+
+/* ── Open book comparison ─────────────────────────────────────── */
+.compare-table th { background:var(--rag-surface-2); color:var(--rag-text); font-weight:700; }
+.compare-table td { font-size:.88rem; vertical-align:middle; }
+.compare-badge-rag  { background:#e3f2fd; color:#1565c0; border-radius:8px; padding:2px 8px; font-weight:600; font-size:.8rem; }
+.compare-badge-ob   { background:#fff3e0; color:#e65100; border-radius:8px; padding:2px 8px; font-weight:600; font-size:.8rem; }
+
+/* ── Architecture diagram container ──────────────────────────── */
+.arch-diagram-container {
+  background:#f8faff;
+  border:1px solid var(--rag-border);
+  border-radius:16px;
+  padding:1.5rem;
+  text-align:center;
+}
+.arch-diagram-container svg { max-width:100%; height:auto; }
+
+/* ── Flow steps ───────────────────────────────────────────────── */
+.flow-step {
+  display:flex; align-items:flex-start; gap:1rem;
+  padding:1rem 0;
+  border-bottom:1px dashed var(--rag-border);
+}
+.flow-step:last-child { border-bottom:none; }
+.flow-num {
+  width:32px; height:32px; min-width:32px;
+  border-radius:50%;
+  background:var(--rag-primary);
+  color:#fff; font-weight:800; font-size:.85rem;
+  display:flex; align-items:center; justify-content:center;
+}
+.flow-step h6 { font-weight:700; font-size:.92rem; color:var(--rag-text); margin:0 0 .25rem; }
+.flow-step p  { font-size:.83rem; color:#546e7a; margin:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Hero ──────────────────────────────────────────────────────────────── -->
+<div class="hero-banner">
+  <div class="hero-badge"><i class="bi bi-mortarboard-fill"></i> RAG Intelligence POC</div>
+  <h1>Retrieval-Augmented Generation</h1>
+  <p>A deep-dive into how modern AI answers questions from your own documents — grounded, accurate, and explainable.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<!-- ── What is RAG ────────────────────────────────────────────────────────── -->
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-lightbulb-fill"></i></div>
+    <div>
+      <p class="rag-card-title">What is RAG?</p>
+      <p class="rag-card-sub">The core concept explained</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <p>
+    <strong>Retrieval-Augmented Generation (RAG)</strong> is an AI architecture that combines a <em>retrieval system</em>
+    (a semantic search over your documents) with a <em>generative language model</em> (LLM). Instead of the LLM relying
+    solely on its training data, RAG first searches your private document corpus for the most relevant passages, then
+    feeds those passages as context into the LLM's prompt. The result: answers that are grounded in <em>your</em> data,
+    up-to-date, and auditable.
+  </p>
+  <div class="row g-3 mt-1">
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num">1</div>
+        <div>
+          <h6>User asks a question</h6>
+          <p>A natural-language query is submitted.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num">2</div>
+        <div>
+          <h6>Retriever finds context</h6>
+          <p>Semantic search finds the top-k relevant document chunks from the vector database.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num">3</div>
+        <div>
+          <h6>LLM generates answer</h6>
+          <p>The retrieved passages + question are sent to the LLM, which synthesises a grounded answer.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <!-- ── Cooking Analogy Image ──────────────────────────────────────────────── -->
+<div class="rag-card mb-4 p-0 overflow-hidden" style="border-radius:16px;">
+  <div class="p-3 pb-2" style="background:linear-gradient(135deg,#fff8e1 0%,#e8f5e9 100%);border-bottom:1px solid var(--rag-border);">
+    <div class="d-flex align-items-center gap-2">
+      <span style="font-size:1.4rem;">👨‍🍳</span>
+      <div>
+        <p class="mb-0 fw-700" style="color:var(--rag-text);font-size:1rem;">The Cooking Analogy — How Embedding Turns Documents into Knowledge</p>
+        <p class="mb-0" style="font-size:.8rem;color:var(--rag-text-muted);">Just as a chef preps ingredients before cooking, RAG preps documents before answering questions.</p>
+      </div>
+    </div>
+  </div>
+  <img src="/static/img/embedding_cooking_analogy.png"
+       alt="From Ingredients to Insight: How Embedding Turns Documents into Knowledge You Can Use"
+       style="width:100%;height:auto;display:block;"
+       loading="lazy" />
+</div>
+
+<!-- ── 5 Core Concepts ────────────────────────────────────────────────────── -->
+<h2 class="section-heading mb-1">Core <span>Concepts</span></h2>
+<hr class="rag-divider" />
+
+<div class="row g-3 mb-4">
+
+  <!-- 1. Chunking -->
+  <div class="col-md-6 col-lg-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#e3f2fd;">✂️</div>
+      <h5>1. Chunking</h5>
+      <p>
+        Long documents are split into smaller, overlapping <strong>chunks</strong> (typically 300–600 words).
+        Chunking ensures that each vector represents a coherent unit of meaning — not a page of unrelated content.
+        Overlap between consecutive chunks prevents key context from being severed at boundaries.
+      </p>
+      <div class="mt-2 p-2 rounded" style="background:#f0f4ff;font-size:.78rem;font-family:'JetBrains Mono',monospace;color:#1565c0;">
+        chunk_size = 500 words &nbsp;|&nbsp; overlap = 80 words
+      </div>
+      <div class="example-box">
+        <div class="example-box-inner">
+          <div class="example-label"><i class="bi bi-book-half"></i> Real-world example</div>
+          <div class="example-text">
+            Imagine a <strong>100-page employee handbook</strong>. Instead of storing the whole PDF as one blob,
+            we slice it into ~60 passages of 500 words each, with the last 80 words of each passage repeated
+            at the start of the next — so a sentence about "maternity leave extends to…" never gets cut in half.
+          </div>
+          <div class="example-arrow">
+            <span class="arr-badge">Before</span> 1 giant document impossible to search semantically
+          </div>
+          <div class="example-arrow">
+            <span class="arr-badge" style="background:#2e7d32;">After</span> 60 focused, searchable passages
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Embedding -->
+  <div class="col-md-6 col-lg-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#e8f5e9;">🧠</div>
+      <h5>2. Embedding</h5>
+      <p>
+        An <strong>embedding model</strong> converts each text chunk into a dense numeric vector (e.g., 384 dimensions).
+        Semantically similar texts produce <em>geometrically close</em> vectors — this is the magic that lets cosine
+        similarity find relevant passages even when exact keywords don't match.
+      </p>
+      <div class="mt-2 p-2 rounded" style="background:#f0f4ff;font-size:.78rem;font-family:'JetBrains Mono',monospace;color:#2e7d32;">
+        Model: all-MiniLM-L6-v2 &nbsp;|&nbsp; dim: 384
+      </div>
+      <div class="example-box">
+        <div class="example-box-inner">
+          <div class="example-label"><i class="bi bi-book-half"></i> Real-world example</div>
+          <div class="example-text">
+            A user asks <strong>"How many days off do I get?"</strong> — they never use the word "vacation."
+            But the chunk containing <em>"annual leave entitlement is 20 days"</em> has a very similar
+            embedding vector because the meaning is the same. Keyword search would miss it. Embedding finds it.
+          </div>
+          <div class="example-arrow">
+            <span class="arr-badge" style="background:#7b1fa2;">Key insight</span>
+            Meaning, not exact words, drives the match
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Vector Database -->
+  <div class="col-md-6 col-lg-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#fff3e0;">🗄️</div>
+      <h5>3. Vector Database</h5>
+      <p>
+        A <strong>vector database</strong> (e.g., ChromaDB, Pinecone, Weaviate) stores the chunk embeddings alongside
+        metadata. It supports <em>Approximate Nearest Neighbour (ANN)</em> queries: given a query vector, return the
+        top-k closest document vectors in milliseconds, even over millions of records.
+      </p>
+      <div class="mt-2 p-2 rounded" style="background:#f0f4ff;font-size:.78rem;font-family:'JetBrains Mono',monospace;color:#e65100;">
+        Store: ChromaDB (local) &nbsp;|&nbsp; metric: cosine
+      </div>
+      <div class="example-box">
+        <div class="example-box-inner">
+          <div class="example-label"><i class="bi bi-book-half"></i> Real-world example</div>
+          <div class="example-text">
+            Think of it as a <strong>library with a magic librarian</strong>. You describe what you're looking for
+            in plain English. The librarian instantly retrieves the 5 most relevant books — not by checking titles,
+            but by understanding what each book is <em>about</em> and matching it to your need.
+          </div>
+          <div class="example-arrow">
+            <span class="arr-badge" style="background:#e65100;">Speed</span>
+            ANN search across 1M vectors takes &lt; 50ms
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. LLM Invocation -->
+  <div class="col-md-6 col-lg-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#fce4ec;">🤖</div>
+      <h5>4. LLM Invocation</h5>
+      <p>
+        The retrieved chunks are injected into the LLM's <strong>context window</strong> as a system or user prompt.
+        The LLM is instructed to answer <em>only</em> from the provided context. This grounds the response, reduces
+        hallucination, and gives the answer an auditable provenance (you can show which chunk was used).
+      </p>
+      <div class="mt-2 p-2 rounded" style="background:#f0f4ff;font-size:.78rem;font-family:'JetBrains Mono',monospace;color:#c62828;">
+        LLM: Anthropic Claude (Sonnet) &nbsp;|&nbsp; top_k: 5
+      </div>
+      <div class="example-box">
+        <div class="example-box-inner">
+          <div class="example-label"><i class="bi bi-book-half"></i> Real-world example</div>
+          <div class="example-text">
+            The prompt sent to Claude looks like: <em>"Here are 5 passages from the employee handbook.
+            Using ONLY these passages, answer: How many days off do I get?"</em>
+            Claude reads the passages and replies: <strong>"You are entitled to 20 days annual leave
+            per year, as stated in Section 4.2."</strong> — grounded, cited, no guessing.
+          </div>
+          <div class="example-arrow">
+            <span class="arr-badge" style="background:#c62828;">No hallucination</span>
+            LLM only uses what it was given
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. The Complete Pipeline -->
+  <div class="col-md-6 col-lg-8">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#ede7f6;">🔄</div>
+      <h5>5. The Complete Pipeline</h5>
+      <div class="row g-2 mt-1">
+        <div class="col-6">
+          <div class="flow-step">
+            <div class="flow-num" style="background:#7b1fa2;font-size:.75rem;">IN</div>
+            <div><h6>Ingestion Time</h6><p>Parse → Chunk → Embed → Store in ChromaDB</p></div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num" style="background:#00695c;font-size:.75rem;">Q</div>
+            <div><h6>Query Time</h6><p>Embed query → ANN search → Retrieve top-k chunks</p></div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="flow-step">
+            <div class="flow-num" style="background:#c62828;font-size:.75rem;">G</div>
+            <div><h6>Generation</h6><p>Prompt = system + context chunks + user question → LLM → Answer</p></div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num" style="background:#1565c0;font-size:.75rem;">✓</div>
+            <div><h6>Grounded Answer</h6><p>Response is sourced from <em>your</em> documents, not training data</p></div>
+          </div>
+        </div>
+      </div>
+      <!-- End-to-end worked example -->
+      <div class="example-box">
+        <div class="example-box-inner">
+          <div class="example-label"><i class="bi bi-play-circle-fill"></i> End-to-end worked example</div>
+          <div class="row g-2 mt-1">
+            <div class="col-12">
+              <div style="display:flex;flex-direction:column;gap:.4rem;">
+                <div class="example-arrow" style="border:none;padding:0;margin:0;">
+                  <span class="arr-badge" style="background:#7b1fa2;min-width:28px;text-align:center;">1</span>
+                  <span class="example-text"><strong>Admin uploads</strong> "Q3 Sales Policy.pdf" → parsed into 42 chunks → 42 vectors stored in ChromaDB</span>
+                </div>
+                <div class="example-arrow" style="border:none;padding:0;margin:0;">
+                  <span class="arr-badge" style="background:#00695c;min-width:28px;text-align:center;">2</span>
+                  <span class="example-text"><strong>Sales rep asks:</strong> "What's the commission rate for deals over $500k?"</span>
+                </div>
+                <div class="example-arrow" style="border:none;padding:0;margin:0;">
+                  <span class="arr-badge" style="background:#e65100;min-width:28px;text-align:center;">3</span>
+                  <span class="example-text"><strong>Retriever finds</strong> 5 chunks mentioning commission tiers — cosine similarity 0.91</span>
+                </div>
+                <div class="example-arrow" style="border:none;padding:0;margin:0;">
+                  <span class="arr-badge" style="background:#c62828;min-width:28px;text-align:center;">4</span>
+                  <span class="example-text"><strong>Claude answers:</strong> "Deals exceeding $500k qualify for a 12% commission rate per Section 3.1." ✅</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Architecture Diagram ───────────────────────────────────────────────── -->
+<h2 class="section-heading mb-1">Architecture <span>Diagram</span></h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="arch-diagram-container">
+    <svg viewBox="0 0 900 520" xmlns="http://www.w3.org/2000/svg" font-family="Plus Jakarta Sans, sans-serif">
+      <defs>
+        <marker id="arr" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#1565c0"/>
+        </marker>
+        <marker id="arr-g" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#2e7d32"/>
+        </marker>
+        <marker id="arr-o" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#e65100"/>
+        </marker>
+        <linearGradient id="hdr" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0d47a1"/>
+          <stop offset="100%" stop-color="#00acc1"/>
+        </linearGradient>
+      </defs>
+      <rect width="900" height="520" rx="16" fill="#f8faff"/>
+      <rect width="900" height="48" rx="16" fill="url(#hdr)"/>
+      <rect y="32" width="900" height="16" fill="url(#hdr)"/>
+      <text x="450" y="30" text-anchor="middle" fill="white" font-size="15" font-weight="700">RAG — Retrieval-Augmented Generation Architecture</text>
+      <rect x="18" y="62" width="862" height="190" rx="12" fill="#e3f2fd" stroke="#90caf9" stroke-width="1.5"/>
+      <text x="449" y="85" text-anchor="middle" fill="#0d47a1" font-size="12" font-weight="700">📥  INGESTION PIPELINE  (offline / admin)</text>
+      <rect x="35" y="96" width="120" height="70" rx="10" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+      <text x="95" y="122" text-anchor="middle" font-size="20">📄</text>
+      <text x="95" y="141" text-anchor="middle" fill="#1565c0" font-size="11" font-weight="700">PDF / DOCX</text>
+      <text x="95" y="156" text-anchor="middle" fill="#546e7a" font-size="9">User Document</text>
+      <rect x="195" y="96" width="110" height="70" rx="10" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+      <text x="250" y="122" text-anchor="middle" font-size="18">🔍</text>
+      <text x="250" y="141" text-anchor="middle" fill="#1565c0" font-size="11" font-weight="700">Parser</text>
+      <text x="250" y="156" text-anchor="middle" fill="#546e7a" font-size="9">PyPDF2 / python-docx</text>
+      <rect x="345" y="96" width="110" height="70" rx="10" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+      <text x="400" y="122" text-anchor="middle" font-size="18">✂️</text>
+      <text x="400" y="141" text-anchor="middle" fill="#1565c0" font-size="11" font-weight="700">Chunker</text>
+      <text x="400" y="156" text-anchor="middle" fill="#546e7a" font-size="9">500 words / 80 overlap</text>
+      <rect x="495" y="96" width="120" height="70" rx="10" fill="#fff" stroke="#2e7d32" stroke-width="2"/>
+      <text x="555" y="122" text-anchor="middle" font-size="18">🧠</text>
+      <text x="555" y="141" text-anchor="middle" fill="#2e7d32" font-size="11" font-weight="700">Embedding Model</text>
+      <text x="555" y="156" text-anchor="middle" fill="#546e7a" font-size="9">all-MiniLM-L6-v2 (384d)</text>
+      <rect x="660" y="96" width="120" height="70" rx="10" fill="#fff" stroke="#e65100" stroke-width="2"/>
+      <text x="720" y="122" text-anchor="middle" font-size="18">🗄️</text>
+      <text x="720" y="141" text-anchor="middle" fill="#e65100" font-size="11" font-weight="700">Vector Database</text>
+      <text x="720" y="156" text-anchor="middle" fill="#546e7a" font-size="9">ChromaDB (cosine)</text>
+      <line x1="155" y1="131" x2="193" y2="131" stroke="#1565c0" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="305" y1="131" x2="343" y2="131" stroke="#1565c0" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="455" y1="131" x2="493" y2="131" stroke="#1565c0" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="615" y1="131" x2="658" y2="131" stroke="#2e7d32" stroke-width="2" marker-end="url(#arr-g)"/>
+      <text x="174" y="148" text-anchor="middle" fill="#546e7a" font-size="8">raw text</text>
+      <text x="324" y="148" text-anchor="middle" fill="#546e7a" font-size="8">text</text>
+      <text x="474" y="148" text-anchor="middle" fill="#546e7a" font-size="8">chunks</text>
+      <text x="636" y="148" text-anchor="middle" fill="#546e7a" font-size="8">vectors</text>
+      <rect x="200" y="178" width="460" height="24" rx="8" fill="#e8f5e9" stroke="#a5d6a7" stroke-width="1"/>
+      <text x="430" y="194" text-anchor="middle" fill="#2e7d32" font-size="10" font-weight="600">⚡ Progress streamed live to browser via SSE (Server-Sent Events)</text>
+      <rect x="18" y="270" width="862" height="210" rx="12" fill="#e8f5e9" stroke="#a5d6a7" stroke-width="1.5"/>
+      <text x="449" y="292" text-anchor="middle" fill="#1b5e20" font-size="12" font-weight="700">💬  QUERY PIPELINE  (real-time / user)</text>
+      <rect x="35" y="305" width="100" height="70" rx="10" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+      <text x="85" y="331" text-anchor="middle" font-size="20">👤</text>
+      <text x="85" y="350" text-anchor="middle" fill="#1565c0" font-size="11" font-weight="700">User</text>
+      <text x="85" y="365" text-anchor="middle" fill="#546e7a" font-size="9">Types question</text>
+      <rect x="175" y="305" width="120" height="70" rx="10" fill="#fff" stroke="#2e7d32" stroke-width="2"/>
+      <text x="235" y="331" text-anchor="middle" font-size="18">🧠</text>
+      <text x="235" y="350" text-anchor="middle" fill="#2e7d32" font-size="11" font-weight="700">Query Embedder</text>
+      <text x="235" y="365" text-anchor="middle" fill="#546e7a" font-size="9">same model as ingestion</text>
+      <rect x="340" y="305" width="120" height="70" rx="10" fill="#fff" stroke="#e65100" stroke-width="2"/>
+      <text x="400" y="331" text-anchor="middle" font-size="18">🔎</text>
+      <text x="400" y="350" text-anchor="middle" fill="#e65100" font-size="11" font-weight="700">ANN Search</text>
+      <text x="400" y="365" text-anchor="middle" fill="#546e7a" font-size="9">top-5 nearest vectors</text>
+      <rect x="510" y="305" width="110" height="70" rx="10" fill="#fff" stroke="#6a1b9a" stroke-width="2"/>
+      <text x="565" y="331" text-anchor="middle" font-size="18">📚</text>
+      <text x="565" y="350" text-anchor="middle" fill="#6a1b9a" font-size="11" font-weight="700">Retriever</text>
+      <text x="565" y="365" text-anchor="middle" fill="#546e7a" font-size="9">top-k text chunks</text>
+      <rect x="670" y="305" width="120" height="70" rx="10" fill="#fff" stroke="#c62828" stroke-width="2"/>
+      <text x="730" y="331" text-anchor="middle" font-size="18">🤖</text>
+      <text x="730" y="350" text-anchor="middle" fill="#c62828" font-size="11" font-weight="700">LLM (Claude)</text>
+      <text x="730" y="365" text-anchor="middle" fill="#546e7a" font-size="9">context + question → answer</text>
+      <line x1="135" y1="340" x2="173" y2="340" stroke="#1565c0" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="295" y1="340" x2="338" y2="340" stroke="#2e7d32" stroke-width="2" marker-end="url(#arr-g)"/>
+      <line x1="460" y1="340" x2="508" y2="340" stroke="#e65100" stroke-width="2" marker-end="url(#arr-o)"/>
+      <line x1="620" y1="340" x2="668" y2="340" stroke="#6a1b9a" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="154" y="330" text-anchor="middle" fill="#546e7a" font-size="8">question</text>
+      <text x="317" y="330" text-anchor="middle" fill="#546e7a" font-size="8">q-vector</text>
+      <text x="484" y="330" text-anchor="middle" fill="#546e7a" font-size="8">ids</text>
+      <text x="644" y="330" text-anchor="middle" fill="#546e7a" font-size="8">chunks</text>
+      <line x1="720" y1="166" x2="720" y2="205" stroke="#e65100" stroke-width="1.5" stroke-dasharray="4"/>
+      <line x1="720" y1="205" x2="400" y2="205" stroke="#e65100" stroke-width="1.5" stroke-dasharray="4"/>
+      <line x1="400" y1="205" x2="400" y2="303" stroke="#e65100" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arr-o)"/>
+      <text x="540" y="200" text-anchor="middle" fill="#e65100" font-size="9">shared vector index</text>
+      <path d="M 730 375 Q 730 420 85 420 L 85 378" stroke="#c62828" stroke-width="2" fill="none" stroke-dasharray="5,3" marker-end="url(#arr)"/>
+      <text x="430" y="438" text-anchor="middle" fill="#c62828" font-size="10" font-weight="600">📨  Grounded answer streamed back to user</text>
+      <rect x="18" y="490" width="862" height="22" rx="8" fill="#e8eeff"/>
+      <text x="449" y="505" text-anchor="middle" fill="#1565c0" font-size="9.5">
+        🔵 Text flow   🟢 Embedding   🟠 Vector ops   🟣 Retrieval   🔴 LLM generation   ⚡ SSE streaming
+      </text>
+    </svg>
+    <p class="text-muted mt-2 mb-0" style="font-size:.8rem;">
+      <i class="bi bi-info-circle me-1"></i>
+      The <strong>ingestion pipeline</strong> (top) runs once per document. The <strong>query pipeline</strong> (bottom) runs on every chat message.
+    </p>
+  </div>
+</div>
+
+<!-- ── RAG vs Open Book Comparison ───────────────────────────────────────── -->
+<h2 class="section-heading mb-1">RAG vs. <span>Open-Book Exam</span></h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="row align-items-start">
+    <div class="col-lg-5 mb-3 mb-lg-0">
+      <p>
+        The best analogy for RAG is an <strong>open-book exam</strong>. In a closed-book exam (classic LLM), the student
+        must rely entirely on what they memorised during training — limited, frozen, and potentially outdated. In an
+        open-book exam (RAG), the student can consult reference materials, but still needs the <em>intelligence</em>
+        to find and synthesise the right answer. RAG gives the LLM its own "open book."
+      </p>
+      <div class="p-3 rounded-3" style="background:var(--rag-surface-2);border-left:4px solid var(--rag-primary);">
+        <strong>Key insight:</strong> The LLM's intelligence (reasoning, language) is unchanged. RAG simply gives it
+        access to the right facts at query time.
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <table class="table table-bordered compare-table mb-0">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th><span class="compare-badge-rag">RAG (Open Book)</span></th>
+            <th><span class="compare-badge-ob">Classic LLM (Closed Book)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Knowledge source</strong></td>
+            <td>Your indexed documents</td>
+            <td>Training corpus (frozen)</td>
+          </tr>
+          <tr>
+            <td><strong>Freshness</strong></td>
+            <td>Updated whenever you upload</td>
+            <td>Static until model retrained</td>
+          </tr>
+          <tr>
+            <td><strong>Private data</strong></td>
+            <td>✅ Full support</td>
+            <td>❌ Not possible</td>
+          </tr>
+          <tr>
+            <td><strong>Hallucination risk</strong></td>
+            <td>Low (grounded in source text)</td>
+            <td>High (no factual anchor)</td>
+          </tr>
+          <tr>
+            <td><strong>Auditability</strong></td>
+            <td>✅ Show source passages</td>
+            <td>❌ Black box</td>
+          </tr>
+          <tr>
+            <td><strong>Exam analogy</strong></td>
+            <td>Open-book with indexed notes</td>
+            <td>Closed-book from memory</td>
+          </tr>
+          <tr>
+            <td><strong>Cost</strong></td>
+            <td>Retrieval + LLM tokens</td>
+            <td>Full fine-tune or LLM tokens</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+    <!-- ── Enterprise Sources ─────────────────────────────────────────────────── -->
+<h2 class="section-heading mb-1 mt-4">Enterprise <span>Dynamic Sources</span></h2>
+<hr class="rag-divider" />
+
+<!-- Intro card -->
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon">🏢</div>
+    <div>
+      <p class="rag-card-title">Beyond Static Files — Living Knowledge Bases</p>
+      <p class="rag-card-sub">SharePoint · Confluence · Jira · and more</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <p>
+    Real enterprise knowledge doesn't sit in a folder of PDFs — it lives in <strong>SharePoint sites</strong>,
+    <strong>Confluence spaces</strong>, <strong>Jira tickets</strong>, <strong>ServiceNow articles</strong>
+    and dozens of other constantly-changing systems. A production RAG solution must solve two distinct problems:
+  </p>
+  <div class="row g-3 mt-1">
+    <div class="col-md-6">
+      <div class="p-3 rounded-3" style="background:#e3f2fd;border-left:4px solid #1565c0;">
+        <div class="fw-700 mb-1" style="color:#1565c0;">📥 Phase 1 — Batch Population</div>
+        <div style="font-size:.88rem;color:#546e7a;line-height:1.65;">
+          A one-time (or scheduled full) crawl of all target sources — SharePoint libraries, Confluence spaces,
+          Jira project histories — to build the initial vector index. This is the foundation: every existing
+          page, ticket, and document gets parsed, chunked, embedded and stored.
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="p-3 rounded-3" style="background:#e8f5e9;border-left:4px solid #2e7d32;">
+        <div class="fw-700 mb-1" style="color:#2e7d32;">🔄 Phase 2 — Live Monitoring</div>
+        <div style="font-size:.88rem;color:#546e7a;line-height:1.65;">
+          After the initial load, the system subscribes to <strong>change events</strong> — SharePoint webhooks,
+          Confluence event listeners, Jira issue-updated callbacks — so that every new page, edited ticket or
+          deleted document triggers an immediate incremental re-index. The vector store stays fresh
+          without ever running a full crawl again.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Source connector cards -->
+<div class="row g-3 mb-4">
+
+  <div class="col-md-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#e3f2fd;font-size:1.6rem;">📁</div>
+      <h5>Microsoft SharePoint</h5>
+      <p>Document libraries, pages, lists and wikis. Uses the <strong>Microsoft Graph API</strong> for both batch crawl
+      and delta-query change tracking. Supports site collections, subsites and OneDrive for Business.</p>
+      <div class="example-box">
+        <div class="example-box-inner">
+          <div class="example-label"><i class="bi bi-lightning-charge-fill"></i> Change trigger</div>
+          <div class="example-text"><strong>Graph API delta queries</strong> — poll
+          <code>/sites/{id}/drive/root/delta</code>
+          every N minutes or subscribe to webhook notifications for near-real-time updates.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#e8f5e9;font-size:1.6rem;">📝</div>
+      <h5>Atlassian Confluence</h5>
+      <p>Spaces, pages, blog posts and attachments. The <strong>Confluence REST API</strong> supports full
+      content export and the <strong>Event Listener API</strong> pushes page-created,
+      page-updated and page-deleted events.</p>
+      <div class="example-box">
+        <div class="example-box-inner">
+          <div class="example-label"><i class="bi bi-lightning-charge-fill"></i> Change trigger</div>
+          <div class="example-text"><strong>Confluence webhooks</strong> — register a listener on
+          <code>page_created</code>, <code>page_updated</code> events. The payload contains the page ID;
+          fetch full content and re-embed immediately.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#fff3e0;font-size:1.6rem;">🎫</div>
+      <h5>Atlassian Jira</h5>
+      <p>Issues, epics, comments, descriptions and acceptance criteria. Especially valuable for
+      engineering teams — RAG over Jira means AI can answer questions grounded in real sprint history
+      and project decisions.</p>
+      <div class="example-box">
+        <div class="example-box-inner">
+          <div class="example-label"><i class="bi bi-lightning-charge-fill"></i> Change trigger</div>
+          <div class="example-text"><strong>Jira webhooks</strong> — subscribe to
+          <code>jira:issue_created</code>,
+          <code>jira:issue_updated</code>. Re-embed the affected issue's title + description + comments
+          as a single chunk update.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Diagram 1: Batch Population -->
+<h3 class="mb-1" style="font-size:1.25rem;font-weight:800;color:var(--rag-text);">
+  Phase 1 — <span style="color:var(--rag-primary-lt);">Batch Population Architecture</span>
+</h3>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="arch-diagram-container">
+    <svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg" font-family="Plus Jakarta Sans, sans-serif">
+      <defs>
+        <marker id="arrB" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#1565c0"/>
+        </marker>
+        <marker id="arrBg" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#2e7d32"/>
+        </marker>
+        <linearGradient id="hdrB" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#1b5e20"/>
+          <stop offset="100%" stop-color="#00796b"/>
+        </linearGradient>
+        <linearGradient id="srcGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#e3f2fd"/>
+          <stop offset="100%" stop-color="#bbdefb"/>
+        </linearGradient>
+      </defs>
+      <rect width="960" height="440" rx="16" fill="#f8faff"/>
+      <rect width="960" height="44" rx="16" fill="url(#hdrB)"/>
+      <rect y="28" width="960" height="16" fill="url(#hdrB)"/>
+      <text x="480" y="28" text-anchor="middle" fill="white" font-size="14" font-weight="700">📥  PHASE 1 — BATCH POPULATION  (Initial full crawl of all enterprise sources)</text>
+
+      <!-- SOURCE SYSTEMS -->
+      <rect x="16" y="56" width="200" height="360" rx="12" fill="url(#srcGrad)" stroke="#90caf9" stroke-width="1.5"/>
+      <text x="116" y="78" text-anchor="middle" fill="#0d47a1" font-size="11" font-weight="700">🏢 SOURCE SYSTEMS</text>
+      <rect x="30" y="88" width="172" height="52" rx="8" fill="#fff" stroke="#1565c0" stroke-width="1.5"/>
+      <text x="116" y="110" text-anchor="middle" font-size="15">📁</text>
+      <text x="116" y="126" text-anchor="middle" fill="#1565c0" font-size="10" font-weight="700">SharePoint</text>
+      <text x="116" y="138" text-anchor="middle" fill="#546e7a" font-size="8">Sites · Libraries · Lists</text>
+      <rect x="30" y="152" width="172" height="52" rx="8" fill="#fff" stroke="#0052cc" stroke-width="1.5"/>
+      <text x="116" y="174" text-anchor="middle" font-size="15">📝</text>
+      <text x="116" y="190" text-anchor="middle" fill="#0052cc" font-size="10" font-weight="700">Confluence</text>
+      <text x="116" y="202" text-anchor="middle" fill="#546e7a" font-size="8">Spaces · Pages · Blogs</text>
+      <rect x="30" y="216" width="172" height="52" rx="8" fill="#fff" stroke="#0052cc" stroke-width="1.5"/>
+      <text x="116" y="238" text-anchor="middle" font-size="15">🎫</text>
+      <text x="116" y="254" text-anchor="middle" fill="#0052cc" font-size="10" font-weight="700">Jira</text>
+      <text x="116" y="266" text-anchor="middle" fill="#546e7a" font-size="8">Issues · Epics · Comments</text>
+      <rect x="30" y="280" width="172" height="52" rx="8" fill="#fff" stroke="#546e7a" stroke-width="1.5" stroke-dasharray="4"/>
+      <text x="116" y="302" text-anchor="middle" font-size="15">🔌</text>
+      <text x="116" y="318" text-anchor="middle" fill="#546e7a" font-size="10" font-weight="700">Other Sources</text>
+      <text x="116" y="330" text-anchor="middle" fill="#546e7a" font-size="8">ServiceNow · Notion · GitHub</text>
+      <rect x="30" y="344" width="172" height="32" rx="8" fill="#fff9c4" stroke="#f9a825" stroke-width="1.5"/>
+      <text x="116" y="360" text-anchor="middle" fill="#f57f17" font-size="9" font-weight="700">⏰ Batch Scheduler</text>
+      <text x="116" y="372" text-anchor="middle" fill="#f57f17" font-size="8">Cron / Airflow / ADF</text>
+
+      <!-- CONNECTORS -->
+      <rect x="234" y="56" width="148" height="360" rx="12" fill="#fce4ec" stroke="#f48fb1" stroke-width="1.5"/>
+      <text x="308" y="78" text-anchor="middle" fill="#880e4f" font-size="11" font-weight="700">🔌 CONNECTORS</text>
+      <rect x="248" y="90" width="120" height="44" rx="8" fill="#fff" stroke="#c2185b" stroke-width="1.5"/>
+      <text x="308" y="109" text-anchor="middle" fill="#c2185b" font-size="9" font-weight="700">Graph API Crawler</text>
+      <text x="308" y="122" text-anchor="middle" fill="#546e7a" font-size="8">OAuth2 · delta()</text>
+      <rect x="248" y="148" width="120" height="44" rx="8" fill="#fff" stroke="#c2185b" stroke-width="1.5"/>
+      <text x="308" y="167" text-anchor="middle" fill="#c2185b" font-size="9" font-weight="700">Confluence Client</text>
+      <text x="308" y="180" text-anchor="middle" fill="#546e7a" font-size="8">REST API · pagination</text>
+      <rect x="248" y="206" width="120" height="44" rx="8" fill="#fff" stroke="#c2185b" stroke-width="1.5"/>
+      <text x="308" y="225" text-anchor="middle" fill="#c2185b" font-size="9" font-weight="700">Jira Client</text>
+      <text x="308" y="238" text-anchor="middle" fill="#546e7a" font-size="8">REST API · JQL search</text>
+      <rect x="248" y="264" width="120" height="44" rx="8" fill="#fff" stroke="#546e7a" stroke-width="1.5" stroke-dasharray="4"/>
+      <text x="308" y="283" text-anchor="middle" fill="#546e7a" font-size="9" font-weight="700">Plugin / SDK</text>
+      <text x="308" y="296" text-anchor="middle" fill="#546e7a" font-size="8">custom adapters</text>
+      <rect x="248" y="322" width="120" height="52" rx="8" fill="#e8f5e9" stroke="#66bb6a" stroke-width="1.5"/>
+      <text x="308" y="342" text-anchor="middle" fill="#1b5e20" font-size="9" font-weight="700">Auth &amp; Permissions</text>
+      <text x="308" y="355" text-anchor="middle" fill="#2e7d32" font-size="8">Service account</text>
+      <text x="308" y="367" text-anchor="middle" fill="#2e7d32" font-size="8">OAuth2 · API tokens</text>
+
+      <!-- RAG PIPELINE -->
+      <rect x="400" y="56" width="340" height="280" rx="12" fill="#ede7f6" stroke="#ce93d8" stroke-width="1.5"/>
+      <text x="570" y="78" text-anchor="middle" fill="#4a148c" font-size="11" font-weight="700">⚙️  RAG INGESTION PIPELINE</text>
+      <rect x="414" y="90" width="90" height="54" rx="8" fill="#fff" stroke="#7b1fa2" stroke-width="1.5"/>
+      <text x="459" y="113" text-anchor="middle" font-size="16">🔍</text>
+      <text x="459" y="130" text-anchor="middle" fill="#7b1fa2" font-size="9" font-weight="700">Parse &amp; Clean</text>
+      <text x="459" y="141" text-anchor="middle" fill="#546e7a" font-size="7.5">HTML→text · strip nav</text>
+      <rect x="522" y="90" width="90" height="54" rx="8" fill="#fff" stroke="#7b1fa2" stroke-width="1.5"/>
+      <text x="567" y="113" text-anchor="middle" font-size="16">✂️</text>
+      <text x="567" y="130" text-anchor="middle" fill="#7b1fa2" font-size="9" font-weight="700">Chunk</text>
+      <text x="567" y="141" text-anchor="middle" fill="#546e7a" font-size="7.5">500w / 80w overlap</text>
+      <rect x="630" y="90" width="96" height="54" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="678" y="113" text-anchor="middle" font-size="16">🧠</text>
+      <text x="678" y="130" text-anchor="middle" fill="#2e7d32" font-size="9" font-weight="700">Embed</text>
+      <text x="678" y="141" text-anchor="middle" fill="#546e7a" font-size="7.5">MiniLM / Ada / Cohere</text>
+      <line x1="504" y1="117" x2="520" y2="117" stroke="#7b1fa2" stroke-width="1.5" marker-end="url(#arrB)"/>
+      <line x1="612" y1="117" x2="628" y2="117" stroke="#7b1fa2" stroke-width="1.5" marker-end="url(#arrBg)"/>
+      <rect x="414" y="164" width="312" height="50" rx="8" fill="#fff" stroke="#f57f17" stroke-width="1.5"/>
+      <text x="570" y="185" text-anchor="middle" fill="#e65100" font-size="9" font-weight="700">📋 Metadata Enrichment</text>
+      <text x="570" y="200" text-anchor="middle" fill="#546e7a" font-size="8">source_system · doc_id · url · author · last_modified · permissions</text>
+      <rect x="414" y="226" width="148" height="44" rx="8" fill="#fff" stroke="#1565c0" stroke-width="1.5"/>
+      <text x="488" y="245" text-anchor="middle" fill="#1565c0" font-size="9" font-weight="700">🔁 De-duplication</text>
+      <text x="488" y="258" text-anchor="middle" fill="#546e7a" font-size="8">hash-based · skip unchanged</text>
+      <rect x="578" y="226" width="148" height="44" rx="8" fill="#fff" stroke="#1565c0" stroke-width="1.5"/>
+      <text x="652" y="245" text-anchor="middle" fill="#1565c0" font-size="9" font-weight="700">📊 Progress Tracker</text>
+      <text x="652" y="258" text-anchor="middle" fill="#546e7a" font-size="8">docs processed · errors · ETA</text>
+      <rect x="414" y="283" width="312" height="36" rx="8" fill="#e8f5e9" stroke="#66bb6a" stroke-width="1"/>
+      <text x="570" y="300" text-anchor="middle" fill="#1b5e20" font-size="9" font-weight="600">⚡ Admin dashboard shows live batch progress via SSE</text>
+      <text x="570" y="312" text-anchor="middle" fill="#2e7d32" font-size="8">same SSE pattern as single-file upload — scaled to thousands of documents</text>
+
+      <!-- VECTOR STORE -->
+      <rect x="756" y="56" width="188" height="280" rx="12" fill="#fff3e0" stroke="#ffb74d" stroke-width="1.5"/>
+      <text x="850" y="78" text-anchor="middle" fill="#e65100" font-size="11" font-weight="700">🗄️ VECTOR STORE</text>
+      <rect x="770" y="88" width="160" height="52" rx="8" fill="#fff" stroke="#e65100" stroke-width="1.5"/>
+      <text x="850" y="108" text-anchor="middle" font-size="14">🗃️</text>
+      <text x="850" y="124" text-anchor="middle" fill="#e65100" font-size="10" font-weight="700">ChromaDB / pgvector</text>
+      <text x="850" y="136" text-anchor="middle" fill="#546e7a" font-size="8">Pinecone / Weaviate (prod)</text>
+      <rect x="770" y="154" width="160" height="44" rx="8" fill="#fff" stroke="#e65100" stroke-width="1.5"/>
+      <text x="850" y="173" text-anchor="middle" fill="#e65100" font-size="9" font-weight="700">Per-source collections</text>
+      <text x="850" y="186" text-anchor="middle" fill="#546e7a" font-size="8">sharepoint_ · confluence_ · jira_</text>
+      <rect x="770" y="212" width="160" height="44" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="850" y="231" text-anchor="middle" fill="#2e7d32" font-size="9" font-weight="700">Source metadata index</text>
+      <text x="850" y="244" text-anchor="middle" fill="#546e7a" font-size="8">last_crawled · doc_hash · url</text>
+      <rect x="770" y="270" width="160" height="44" rx="8" fill="#e8f5e9" stroke="#66bb6a" stroke-width="1.5"/>
+      <text x="850" y="289" text-anchor="middle" fill="#1b5e20" font-size="9" font-weight="700">Access control store</text>
+      <text x="850" y="302" text-anchor="middle" fill="#2e7d32" font-size="8">per-doc permissions</text>
+
+      <!-- Connector arrows -->
+      <line x1="202" y1="114" x2="232" y2="114" stroke="#1565c0" stroke-width="1.5" marker-end="url(#arrB)"/>
+      <line x1="202" y1="178" x2="232" y2="178" stroke="#0052cc" stroke-width="1.5" marker-end="url(#arrB)"/>
+      <line x1="202" y1="232" x2="232" y2="232" stroke="#0052cc" stroke-width="1.5" marker-end="url(#arrB)"/>
+      <line x1="382" y1="165" x2="412" y2="165" stroke="#7b1fa2" stroke-width="1.5" marker-end="url(#arrB)"/>
+      <line x1="726" y1="117" x2="754" y2="117" stroke="#2e7d32" stroke-width="2" marker-end="url(#arrBg)"/>
+      <text x="218" y="108" text-anchor="middle" fill="#546e7a" font-size="7.5">raw docs</text>
+      <text x="218" y="172" text-anchor="middle" fill="#546e7a" font-size="7.5">pages</text>
+      <text x="218" y="226" text-anchor="middle" fill="#546e7a" font-size="7.5">issues</text>
+      <text x="397" y="158" text-anchor="middle" fill="#546e7a" font-size="7.5">content</text>
+      <text x="740" y="110" text-anchor="middle" fill="#546e7a" font-size="7.5">vectors</text>
+
+      <!-- legend -->
+      <rect x="16" y="358" width="928" height="64" rx="10" fill="#e8eeff" stroke="#c5cae9" stroke-width="1"/>
+      <text x="480" y="377" text-anchor="middle" fill="#1565c0" font-size="10" font-weight="700">Batch Population Checklist</text>
+      <text x="100" y="396" text-anchor="middle" fill="#1565c0" font-size="9">✅ Crawl all source systems</text>
+      <text x="100" y="410" text-anchor="middle" fill="#546e7a" font-size="8">using APIs / SDKs</text>
+      <text x="260" y="396" text-anchor="middle" fill="#1565c0" font-size="9">✅ Parse &amp; normalise</text>
+      <text x="260" y="410" text-anchor="middle" fill="#546e7a" font-size="8">HTML, PDF, DOCX → plain text</text>
+      <text x="440" y="396" text-anchor="middle" fill="#1565c0" font-size="9">✅ Chunk + embed + store</text>
+      <text x="440" y="410" text-anchor="middle" fill="#546e7a" font-size="8">with source + permission metadata</text>
+      <text x="630" y="396" text-anchor="middle" fill="#1565c0" font-size="9">✅ Record doc hashes</text>
+      <text x="630" y="410" text-anchor="middle" fill="#546e7a" font-size="8">for future de-duplication</text>
+      <text x="830" y="396" text-anchor="middle" fill="#1565c0" font-size="9">✅ Track last_crawled timestamps</text>
+      <text x="830" y="410" text-anchor="middle" fill="#546e7a" font-size="8">enables delta queries on next run</text>
+    </svg>
+    <p class="text-muted mt-2 mb-0" style="font-size:.8rem;">
+      <i class="bi bi-info-circle me-1"></i>
+      The batch crawl runs <strong>once</strong> (or on a full-refresh schedule). It builds the foundation vector index.
+      After this completes, Phase 2 live monitoring takes over for incremental updates.
+    </p>
+  </div>
+</div>
+
+<!-- Diagram 2: Live Monitoring -->
+<h3 class="mb-1" style="font-size:1.25rem;font-weight:800;color:var(--rag-text);">
+  Phase 2 — <span style="color:var(--rag-primary-lt);">Live Change Monitoring Architecture</span>
+</h3>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="arch-diagram-container">
+    <svg viewBox="0 0 960 480" xmlns="http://www.w3.org/2000/svg" font-family="Plus Jakarta Sans, sans-serif">
+      <defs>
+        <marker id="arrL" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#1565c0"/>
+        </marker>
+        <marker id="arrLg" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#2e7d32"/>
+        </marker>
+        <marker id="arrLo" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#e65100"/>
+        </marker>
+        <marker id="arrLr" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#c62828"/>
+        </marker>
+        <linearGradient id="hdrL" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#e65100"/>
+          <stop offset="100%" stop-color="#c62828"/>
+        </linearGradient>
+      </defs>
+      <rect width="960" height="480" rx="16" fill="#f8faff"/>
+      <rect width="960" height="44" rx="16" fill="url(#hdrL)"/>
+      <rect y="28" width="960" height="16" fill="url(#hdrL)"/>
+      <text x="480" y="28" text-anchor="middle" fill="white" font-size="14" font-weight="700">🔄  PHASE 2 — LIVE CHANGE MONITORING  (Incremental real-time re-indexing)</text>
+
+      <!-- CHANGE EVENTS -->
+      <rect x="16" y="56" width="190" height="352" rx="12" fill="#e3f2fd" stroke="#90caf9" stroke-width="1.5"/>
+      <text x="111" y="76" text-anchor="middle" fill="#0d47a1" font-size="11" font-weight="700">📡 CHANGE EVENTS</text>
+      <rect x="28" y="86" width="166" height="62" rx="8" fill="#fff" stroke="#1565c0" stroke-width="1.5"/>
+      <text x="111" y="105" text-anchor="middle" fill="#1565c0" font-size="9" font-weight="700">SharePoint Webhook</text>
+      <text x="111" y="118" text-anchor="middle" fill="#546e7a" font-size="8">POST /webhook on file change</text>
+      <text x="111" y="130" text-anchor="middle" fill="#546e7a" font-size="8">Graph delta() for incremental</text>
+      <text x="111" y="142" text-anchor="middle" fill="#0052cc" font-size="7.5" font-style="italic">created · updated · deleted</text>
+      <rect x="28" y="162" width="166" height="62" rx="8" fill="#fff" stroke="#0052cc" stroke-width="1.5"/>
+      <text x="111" y="181" text-anchor="middle" fill="#0052cc" font-size="9" font-weight="700">Confluence Webhook</text>
+      <text x="111" y="194" text-anchor="middle" fill="#546e7a" font-size="8">page_created · page_updated</text>
+      <text x="111" y="206" text-anchor="middle" fill="#546e7a" font-size="8">page_removed events</text>
+      <text x="111" y="218" text-anchor="middle" fill="#0052cc" font-size="7.5" font-style="italic">payload contains page_id</text>
+      <rect x="28" y="238" width="166" height="62" rx="8" fill="#fff" stroke="#0052cc" stroke-width="1.5"/>
+      <text x="111" y="257" text-anchor="middle" fill="#0052cc" font-size="9" font-weight="700">Jira Webhook</text>
+      <text x="111" y="270" text-anchor="middle" fill="#546e7a" font-size="8">issue_created · issue_updated</text>
+      <text x="111" y="282" text-anchor="middle" fill="#546e7a" font-size="8">comment_added events</text>
+      <text x="111" y="294" text-anchor="middle" fill="#0052cc" font-size="7.5" font-style="italic">payload contains issue_key</text>
+      <rect x="28" y="314" width="166" height="52" rx="8" fill="#fff9c4" stroke="#f9a825" stroke-width="1.5" stroke-dasharray="4"/>
+      <text x="111" y="333" text-anchor="middle" fill="#f57f17" font-size="9" font-weight="700">⏱ Poll Fallback</text>
+      <text x="111" y="346" text-anchor="middle" fill="#f57f17" font-size="8">For sources without webhooks</text>
+      <text x="111" y="358" text-anchor="middle" fill="#f57f17" font-size="8">delta query every 5 min</text>
+
+      <!-- MESSAGE QUEUE -->
+      <rect x="224" y="56" width="148" height="352" rx="12" fill="#fce4ec" stroke="#f48fb1" stroke-width="1.5"/>
+      <text x="298" y="76" text-anchor="middle" fill="#880e4f" font-size="11" font-weight="700">📨 EVENT QUEUE</text>
+      <rect x="236" y="88" width="124" height="60" rx="8" fill="#fff" stroke="#c2185b" stroke-width="1.5"/>
+      <text x="298" y="108" text-anchor="middle" font-size="15">🐰</text>
+      <text x="298" y="124" text-anchor="middle" fill="#c2185b" font-size="9" font-weight="700">Message Broker</text>
+      <text x="298" y="137" text-anchor="middle" fill="#546e7a" font-size="8">RabbitMQ · Kafka · SQS</text>
+      <rect x="236" y="164" width="124" height="52" rx="8" fill="#fff" stroke="#c2185b" stroke-width="1.5"/>
+      <text x="298" y="183" text-anchor="middle" fill="#c2185b" font-size="9" font-weight="700">Change Event Schema</text>
+      <text x="298" y="196" text-anchor="middle" fill="#546e7a" font-size="8">source · doc_id · action</text>
+      <text x="298" y="208" text-anchor="middle" fill="#546e7a" font-size="8">url · timestamp</text>
+      <rect x="236" y="230" width="124" height="52" rx="8" fill="#fff" stroke="#c2185b" stroke-width="1.5"/>
+      <text x="298" y="249" text-anchor="middle" fill="#c2185b" font-size="9" font-weight="700">Dead Letter Queue</text>
+      <text x="298" y="262" text-anchor="middle" fill="#546e7a" font-size="8">failed events · retry logic</text>
+      <text x="298" y="274" text-anchor="middle" fill="#546e7a" font-size="8">alerting on failures</text>
+      <rect x="236" y="296" width="124" height="44" rx="8" fill="#e8f5e9" stroke="#66bb6a" stroke-width="1.5"/>
+      <text x="298" y="315" text-anchor="middle" fill="#1b5e20" font-size="9" font-weight="700">Idempotency Guard</text>
+      <text x="298" y="328" text-anchor="middle" fill="#2e7d32" font-size="8">dedupe within 60s window</text>
+
+      <!-- RE-INDEX WORKER -->
+      <rect x="390" y="56" width="200" height="352" rx="12" fill="#ede7f6" stroke="#ce93d8" stroke-width="1.5"/>
+      <text x="490" y="76" text-anchor="middle" fill="#4a148c" font-size="11" font-weight="700">⚙️ RE-INDEX WORKER</text>
+      <rect x="402" y="88" width="176" height="52" rx="8" fill="#fff" stroke="#7b1fa2" stroke-width="1.5"/>
+      <text x="490" y="108" text-anchor="middle" fill="#7b1fa2" font-size="9" font-weight="700">1. Fetch changed content</text>
+      <text x="490" y="121" text-anchor="middle" fill="#546e7a" font-size="8">call source API with doc_id</text>
+      <text x="490" y="133" text-anchor="middle" fill="#546e7a" font-size="8">retrieve latest full text</text>
+      <rect x="402" y="152" width="176" height="52" rx="8" fill="#fff" stroke="#7b1fa2" stroke-width="1.5"/>
+      <text x="490" y="172" text-anchor="middle" fill="#7b1fa2" font-size="9" font-weight="700">2. Hash check</text>
+      <text x="490" y="185" text-anchor="middle" fill="#546e7a" font-size="8">compare SHA-256 with stored</text>
+      <text x="490" y="197" text-anchor="middle" fill="#546e7a" font-size="8">skip if content unchanged</text>
+      <rect x="402" y="216" width="176" height="52" rx="8" fill="#fff" stroke="#7b1fa2" stroke-width="1.5"/>
+      <text x="490" y="236" text-anchor="middle" fill="#7b1fa2" font-size="9" font-weight="700">3. Delete old vectors</text>
+      <text x="490" y="249" text-anchor="middle" fill="#546e7a" font-size="8">remove previous chunks</text>
+      <text x="490" y="261" text-anchor="middle" fill="#546e7a" font-size="8">for this doc_id from store</text>
+      <rect x="402" y="280" width="176" height="52" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="490" y="300" text-anchor="middle" fill="#2e7d32" font-size="9" font-weight="700">4. Chunk → Embed → Upsert</text>
+      <text x="490" y="313" text-anchor="middle" fill="#546e7a" font-size="8">same pipeline as batch</text>
+      <text x="490" y="325" text-anchor="middle" fill="#546e7a" font-size="8">with updated metadata</text>
+      <rect x="402" y="345" width="176" height="42" rx="8" fill="#ffebee" stroke="#c62828" stroke-width="1.5"/>
+      <text x="490" y="363" text-anchor="middle" fill="#c62828" font-size="9" font-weight="700">🗑 Deletion Handler</text>
+      <text x="490" y="376" text-anchor="middle" fill="#546e7a" font-size="8">action=deleted → purge all chunks</text>
+
+      <!-- VECTOR STORE -->
+      <rect x="608" y="56" width="172" height="352" rx="12" fill="#fff3e0" stroke="#ffb74d" stroke-width="1.5"/>
+      <text x="694" y="76" text-anchor="middle" fill="#e65100" font-size="11" font-weight="700">🗄️ VECTOR STORE</text>
+      <rect x="620" y="88" width="148" height="52" rx="8" fill="#fff" stroke="#e65100" stroke-width="1.5"/>
+      <text x="694" y="108" text-anchor="middle" fill="#e65100" font-size="9" font-weight="700">Upsert new vectors</text>
+      <text x="694" y="121" text-anchor="middle" fill="#546e7a" font-size="8">new chunks for changed doc</text>
+      <text x="694" y="133" text-anchor="middle" fill="#546e7a" font-size="8">fresh embeddings only</text>
+      <rect x="620" y="154" width="148" height="52" rx="8" fill="#fff" stroke="#e65100" stroke-width="1.5"/>
+      <text x="694" y="174" text-anchor="middle" fill="#e65100" font-size="9" font-weight="700">Delete stale vectors</text>
+      <text x="694" y="187" text-anchor="middle" fill="#546e7a" font-size="8">by doc_id metadata filter</text>
+      <text x="694" y="199" text-anchor="middle" fill="#546e7a" font-size="8">before inserting new</text>
+      <rect x="620" y="220" width="148" height="52" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="694" y="240" text-anchor="middle" fill="#2e7d32" font-size="9" font-weight="700">Update metadata index</text>
+      <text x="694" y="253" text-anchor="middle" fill="#546e7a" font-size="8">new hash · new timestamp</text>
+      <text x="694" y="265" text-anchor="middle" fill="#546e7a" font-size="8">updated permissions</text>
+      <rect x="620" y="286" width="148" height="44" rx="8" fill="#e8f5e9" stroke="#66bb6a" stroke-width="1.5"/>
+      <text x="694" y="305" text-anchor="middle" fill="#1b5e20" font-size="9" font-weight="700">Always consistent</text>
+      <text x="694" y="318" text-anchor="middle" fill="#2e7d32" font-size="8">delete-then-insert pattern</text>
+
+      <!-- OBSERVABILITY -->
+      <rect x="798" y="56" width="146" height="352" rx="12" fill="#e8f5e9" stroke="#a5d6a7" stroke-width="1.5"/>
+      <text x="871" y="76" text-anchor="middle" fill="#1b5e20" font-size="11" font-weight="700">📊 OBSERVABILITY</text>
+      <rect x="810" y="88" width="122" height="52" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="871" y="108" text-anchor="middle" fill="#2e7d32" font-size="9" font-weight="700">Freshness Monitor</text>
+      <text x="871" y="121" text-anchor="middle" fill="#546e7a" font-size="8">alert if source not seen</text>
+      <text x="871" y="133" text-anchor="middle" fill="#546e7a" font-size="8">in last N minutes</text>
+      <rect x="810" y="154" width="122" height="52" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="871" y="174" text-anchor="middle" fill="#2e7d32" font-size="9" font-weight="700">Lag Dashboard</text>
+      <text x="871" y="187" text-anchor="middle" fill="#546e7a" font-size="8">time from change event</text>
+      <text x="871" y="199" text-anchor="middle" fill="#546e7a" font-size="8">to vector store update</text>
+      <rect x="810" y="220" width="122" height="52" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="871" y="240" text-anchor="middle" fill="#2e7d32" font-size="9" font-weight="700">Index Health</text>
+      <text x="871" y="253" text-anchor="middle" fill="#546e7a" font-size="8">docs indexed · stale count</text>
+      <text x="871" y="265" text-anchor="middle" fill="#546e7a" font-size="8">queue depth · error rate</text>
+      <rect x="810" y="286" width="122" height="44" rx="8" fill="#fff9c4" stroke="#f9a825" stroke-width="1.5"/>
+      <text x="871" y="305" text-anchor="middle" fill="#f57f17" font-size="9" font-weight="700">Alerting</text>
+      <text x="871" y="318" text-anchor="middle" fill="#f57f17" font-size="8">PagerDuty · Slack · email</text>
+
+      <!-- Flow arrows -->
+      <line x1="206" y1="117" x2="222" y2="117" stroke="#1565c0" stroke-width="1.5" marker-end="url(#arrL)"/>
+      <line x1="206" y1="193" x2="222" y2="193" stroke="#0052cc" stroke-width="1.5" marker-end="url(#arrL)"/>
+      <line x1="206" y1="269" x2="222" y2="269" stroke="#0052cc" stroke-width="1.5" marker-end="url(#arrL)"/>
+      <line x1="372" y1="117" x2="388" y2="117" stroke="#c2185b" stroke-width="1.5" marker-end="url(#arrL)"/>
+      <line x1="578" y1="114" x2="606" y2="114" stroke="#7b1fa2" stroke-width="1.5" marker-end="url(#arrLg)"/>
+      <line x1="578" y1="178" x2="606" y2="178" stroke="#c62828" stroke-width="1.5" marker-end="url(#arrLr)"/>
+      <line x1="780" y1="180" x2="796" y2="180" stroke="#e65100" stroke-width="1.5" marker-end="url(#arrLo)"/>
+      <text x="214" y="110" text-anchor="middle" fill="#546e7a" font-size="7.5">event</text>
+      <text x="380" y="110" text-anchor="middle" fill="#546e7a" font-size="7.5">consume</text>
+      <text x="592" y="107" text-anchor="middle" fill="#546e7a" font-size="7.5">upsert</text>
+      <text x="592" y="171" text-anchor="middle" fill="#546e7a" font-size="7.5">delete</text>
+      <text x="788" y="173" text-anchor="middle" fill="#546e7a" font-size="7.5">metrics</text>
+
+      <!-- legend -->
+      <rect x="16" y="420" width="928" height="48" rx="10" fill="#e8eeff" stroke="#c5cae9" stroke-width="1"/>
+      <text x="480" y="438" text-anchor="middle" fill="#1565c0" font-size="10" font-weight="700">Live Monitoring Key Properties</text>
+      <text x="100" y="458" text-anchor="middle" fill="#1565c0" font-size="9">⚡ Near real-time — &lt;30s lag</text>
+      <text x="290" y="458" text-anchor="middle" fill="#1565c0" font-size="9">🔁 Delete-then-insert (no stale vectors)</text>
+      <text x="480" y="458" text-anchor="middle" fill="#1565c0" font-size="9">🔑 Permissions propagate on update</text>
+      <text x="670" y="458" text-anchor="middle" fill="#1565c0" font-size="9">🛡 Idempotent — safe to replay events</text>
+      <text x="860" y="458" text-anchor="middle" fill="#1565c0" font-size="9">📊 Full observability stack</text>
+    </svg>
+    <p class="text-muted mt-2 mb-0" style="font-size:.8rem;">
+      <i class="bi bi-info-circle me-1"></i>
+      After Phase 1 completes, <strong>Phase 2 runs permanently</strong>. Every create/update/delete in SharePoint,
+      Confluence or Jira triggers a webhook → queue → worker → vector store update within seconds.
+      No full re-crawl ever needed again.
+    </p>
+  </div>
+</div>
+
+{% endblock %}
