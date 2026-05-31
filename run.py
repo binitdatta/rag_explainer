@@ -1,15 +1,18 @@
 import os
-import secrets
-from flask import Flask, session
+from flask import Flask
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# ── Initialise logging before anything else ──────────────────────────────────
+from app.services.logging_config import configure_logging
+configure_logging(log_dir=os.path.join(os.path.dirname(__file__), "logs"))
 
 
 def create_app():
     app = Flask(__name__, template_folder="app/templates", static_folder="app/static")
 
-    app.config["SECRET_KEY"]           = os.getenv("SECRET_KEY", "rag-explainer-dev-secret-key-fixed")
+    app.config["SECRET_KEY"]              = os.getenv("SECRET_KEY", "rag-explainer-dev-secret-key-fixed")
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SECURE"]   = False
@@ -44,4 +47,8 @@ def create_app():
 
 if __name__ == "__main__":
     app = create_app()
-    app.run(host="0.0.0.0", port=6065, debug=True, use_reloader=False)
+    port = 6065
+    print(f"\n  🚀  RAG Explainer is running\n")
+    print(f"     Local:   \033]8;;http://localhost:{port}\033\\http://localhost:{port}\033]8;;\033\\")
+    print(f"     Network: \033]8;;http://0.0.0.0:{port}\033\\http://0.0.0.0:{port}\033]8;;\033\\\n")
+    app.run(host="0.0.0.0", port=port, debug=True, use_reloader=False)

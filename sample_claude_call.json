@@ -1,0 +1,111 @@
+{
+  "anthropic_api_call": {
+    "endpoint": "POST https://api.anthropic.com/v1/messages",
+    "timestamp": "2026-05-31T08:00:20",
+    "source": "rag_explainer.chat [_base_client.py:498]",
+    "request": {
+      "method": "POST",
+      "url": "/v1/messages",
+      "headers": {
+        "X-Stainless-Helper-Method": "stream",
+        "X-Stainless-Stream-Helper": "messages"
+      },
+      "idempotency_key": "stainless-python-retry-41ba1f14-de72-40c5-803d-e828b5c7b894",
+      "body": {
+        "model": "claude-sonnet-4-5",
+        "max_tokens": 1024,
+        "stream": true,
+        "system": "You are a knowledgeable assistant that answers questions using ONLY the provided context documents. If the answer is not in the context, say so clearly. Be concise, factual, and cite which part of the context supports your answer.",
+        "messages": [
+          {
+            "role": "user",
+            "content": {
+              "structure": "RAG-assembled prompt",
+              "sections": [
+                {
+                  "section": "context_chunk_1",
+                  "source_page": "RAG Test Corpus: Real Football — Page 1 of 10",
+                  "topic": "Football: The Global Game",
+                  "text_preview": "This sample document is about association football, commonly called football around the world and soccer in some countries. It is not about American football. Football is played by two teams of eleven players. The core objective is simple: move the ball into the opponent's goal without using hands or arms, except for the goalkeeper inside the penalty area...",
+                  "retrieval_anchors": [
+                    "Teams: 11 players per side",
+                    "Main objective: score more goals than the opponent",
+                    "Primary restriction: outfield players may not handle the ball deliberately"
+                  ]
+                },
+                {
+                  "section": "context_chunk_2",
+                  "source_page": "RAG Test Corpus: Real Football — Page 2 of 10",
+                  "topic": "The Pitch, Players, and Core Laws",
+                  "text_preview": "A standard football match is played on a rectangular pitch with a goal at each end. Each team normally begins with one goalkeeper and ten outfield players. The goalkeeper has a special privilege: within the team's own penalty area, the goalkeeper may use hands and arms to handle the ball...",
+                  "retrieval_anchors": [
+                    "A full ball must cross a full line for out-of-play or goal decisions",
+                    "The penalty area defines goalkeeper handling privilege",
+                    "Referees can apply advantage when stopping play would hurt the fouled team"
+                  ]
+                },
+                {
+                  "section": "context_chunk_3",
+                  "source_page": "RAG Test Corpus: Real Football — Pages 3 & 10 of 10",
+                  "topic": "Positions, Tactics & Mini Knowledge Base Glossary",
+                  "text_preview": "Football positions are best understood as roles within a team structure. Common starting shapes include 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, and 3-4-3. Glossary: A press is a coordinated defensive action to pressure the ball carrier. A counterpress is the immediate attempt to regain possession after losing the ball...",
+                  "retrieval_anchors": [
+                    "Formation numbers are simplified starting references",
+                    "Roles change between attack, defense, and transition",
+                    "RAG keyword aliases: football, soccer, association football"
+                  ]
+                },
+                {
+                  "section": "context_chunk_4",
+                  "source_page": "RAG Test Corpus: Real Football — Pages 8 & 9 of 10",
+                  "topic": "Match Analysis, Statistics & Football Culture",
+                  "text_preview": "Expected goals, often abbreviated xG, estimates the probability that a shot becomes a goal based on shot location, angle, body part, assist type, and defensive pressure. Football is organized through local clubs, national leagues, domestic cup competitions, continental tournaments, and international matches...",
+                  "retrieval_anchors": [
+                    "xG estimates shot quality, not guaranteed outcomes",
+                    "Club football and international football create different identity structures",
+                    "Governance affects fairness, safety, and sustainability"
+                  ]
+                },
+                {
+                  "section": "context_chunk_5",
+                  "source_page": "RAG Test Corpus: Real Football — Pages 4 & 7 of 10",
+                  "topic": "Passing, Pressing, Possession & Player Development",
+                  "text_preview": "Possession football emphasizes controlled circulation of the ball to create high-quality attacking situations. Pressing is the coordinated attempt to win the ball back by closing the player in possession. Football training combines technical skill, tactical learning, physical conditioning, and recovery management...",
+                  "retrieval_anchors": [
+                    "Pressing triggers: poor touch, backward pass, receiver facing own goal",
+                    "Small-sided games increase repeated decision-making actions",
+                    "Recovery is part of performance, not separate from it"
+                  ]
+                },
+                {
+                  "section": "user_question",
+                  "text": "Based only on the uploaded football document, explain football to someone who has never watched it before."
+                }
+              ],
+              "total_prompt_chars": 14821,
+              "total_context_chunks": 5,
+              "retrieval_model": "all-MiniLM-L6-v2",
+              "vector_dimensions": 384,
+              "similarity_metric": "cosine",
+              "top_k_retrieved": 5
+            }
+          }
+        ]
+      }
+    },
+    "rag_pipeline_metadata": {
+      "user": "admin.rag",
+      "keycloak_realm": "rag-explainer",
+      "roles": [
+        "rag-user",
+        "rag-admin"
+      ],
+      "chromadb_collection": "Real_Football",
+      "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+      "vector_dimensions": 384,
+      "chunks_retrieved": 5,
+      "prompt_chars": 14821,
+      "retrieval_duration_ms": 48
+    }
+  }
+}
