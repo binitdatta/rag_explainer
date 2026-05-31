@@ -1,7 +1,6 @@
 import os
 from flask import Flask
 from dotenv import load_dotenv
-
 load_dotenv()
 
 # ── Initialise logging before anything else ──────────────────────────────────
@@ -36,11 +35,13 @@ def create_app():
     from app.routes.home  import home_bp
     from app.routes.admin import admin_bp
     from app.routes.chat  import chat_bp
+    from app.routes.iam import iam_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(home_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(chat_bp)
+    app.register_blueprint(iam_bp)
 
     return app
 

@@ -1,0 +1,1228 @@
+{% extends "base.html" %}
+{% block title %}IAM · OAuth2 · OIDC · Keycloak — Explained{% endblock %}
+
+{% block head_extra %}
+<style>
+/* ── Hero ─────────────────────────────────────────────────────── */
+.iam-hero {
+  background: linear-gradient(135deg, #4a148c 0%, #6a1b9a 40%, #0d47a1 80%, #00acc1 100%);
+  border-radius: 20px;
+  padding: 3rem 2.5rem;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 2.5rem;
+}
+.iam-hero::before {
+  content:'';
+  position:absolute; inset:0;
+  background: radial-gradient(circle at 75% 40%, rgba(255,255,255,.07) 0%, transparent 55%);
+}
+.iam-hero h1 { font-size:2.4rem; font-weight:800; letter-spacing:-1px; }
+.iam-hero p  { font-size:1.05rem; opacity:.88; max-width:680px; }
+.iam-hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600;
+  margin-bottom:1rem;
+}
+
+/* ── Concept cards (reuse pattern from home.html) ─────────────── */
+.concept-card {
+  border-radius:16px;
+  border:1px solid var(--rag-border);
+  background:#fff;
+  padding:1.5rem;
+  height:100%;
+  transition: transform .2s, box-shadow .2s;
+  position:relative; overflow:hidden;
+  display:flex; flex-direction:column;
+}
+.concept-card::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:4px;
+  background: linear-gradient(to right, var(--rag-primary), var(--rag-accent));
+}
+.concept-card.purple::before { background: linear-gradient(to right, #6a1b9a, #ab47bc); }
+.concept-card.green::before  { background: linear-gradient(to right, #1b5e20, #43a047); }
+.concept-card.orange::before { background: linear-gradient(to right, #e65100, #ff9800); }
+.concept-card.red::before    { background: linear-gradient(to right, #b71c1c, #ef5350); }
+.concept-card.teal::before   { background: linear-gradient(to right, #004d40, #26a69a); }
+.concept-card:hover { transform:translateY(-4px); box-shadow:0 8px 28px rgba(21,101,192,.14); }
+
+.concept-icon {
+  width:52px; height:52px; border-radius:14px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.5rem; margin-bottom:1rem;
+}
+.concept-card h5 { font-weight:700; font-size:1rem; color:var(--rag-text); }
+.concept-card p  { font-size:.88rem; color:#546e7a; line-height:1.65; margin:0; }
+
+/* ── Analogy box ──────────────────────────────────────────────── */
+.analogy-box {
+  margin-top: auto;
+  padding-top: .85rem;
+}
+.analogy-box-inner {
+  border-radius: 10px;
+  padding: .75rem 1rem;
+  border: 1px solid;
+}
+.analogy-box-inner.blue  { background: linear-gradient(135deg,#e3f2fd,#e8f5e9); border-color:#90caf9; }
+.analogy-box-inner.purple{ background: linear-gradient(135deg,#f3e5f5,#ede7f6); border-color:#ce93d8; }
+.analogy-box-inner.green { background: linear-gradient(135deg,#e8f5e9,#f1f8e9); border-color:#a5d6a7; }
+.analogy-box-inner.orange{ background: linear-gradient(135deg,#fff3e0,#fce4ec); border-color:#ffcc80; }
+.analogy-box-inner.teal  { background: linear-gradient(135deg,#e0f2f1,#e8f5e9); border-color:#80cbc4; }
+.analogy-label {
+  display: inline-flex; align-items: center; gap: .35rem;
+  font-size: .7rem; font-weight: 800; letter-spacing: .6px;
+  text-transform: uppercase; margin-bottom: .4rem;
+}
+.analogy-label.blue   { color: #1565c0; }
+.analogy-label.purple { color: #6a1b9a; }
+.analogy-label.green  { color: #1b5e20; }
+.analogy-label.orange { color: #e65100; }
+.analogy-label.teal   { color: #004d40; }
+.analogy-text { font-size:.82rem; color:#37474f; line-height:1.65; }
+.analogy-text strong { color: #1565c0; }
+
+/* ── Token cards ──────────────────────────────────────────────── */
+.token-card {
+  border-radius:12px; padding:1rem 1.25rem;
+  border:2px solid; margin-bottom:.75rem;
+}
+.token-card.access  { border-color:#1565c0; background:#e3f2fd; }
+.token-card.id      { border-color:#6a1b9a; background:#f3e5f5; }
+.token-card.refresh { border-color:#2e7d32; background:#e8f5e9; }
+.token-card h6 { font-weight:800; font-size:.9rem; margin-bottom:.3rem; }
+.token-card.access  h6 { color:#0d47a1; }
+.token-card.id      h6 { color:#4a148c; }
+.token-card.refresh h6 { color:#1b5e20; }
+.token-card p  { font-size:.83rem; color:#37474f; margin:0; line-height:1.6; }
+.token-badge {
+  display:inline-block; font-size:.68rem; font-weight:700;
+  border-radius:6px; padding:1px 8px; margin-bottom:.4rem;
+}
+.token-badge.access  { background:#1565c0; color:#fff; }
+.token-badge.id      { background:#6a1b9a; color:#fff; }
+.token-badge.refresh { background:#2e7d32; color:#fff; }
+
+/* ── Provider comparison table ───────────────────────────────── */
+.provider-table th { background:var(--rag-surface-2); color:var(--rag-text); font-weight:700; font-size:.85rem; }
+.provider-table td { font-size:.83rem; vertical-align:middle; }
+.provider-badge {
+  display:inline-block; border-radius:8px; padding:2px 9px;
+  font-weight:700; font-size:.75rem;
+}
+.pb-commercial { background:#e3f2fd; color:#1565c0; }
+.pb-opensource  { background:#e8f5e9; color:#1b5e20; }
+
+/* ── Keycloak term cards ──────────────────────────────────────── */
+.kc-term-card {
+  background:#fff; border:1px solid var(--rag-border);
+  border-radius:14px; padding:1.25rem;
+  border-left:5px solid var(--rag-primary);
+  margin-bottom:1rem;
+}
+.kc-term-card.realm   { border-left-color:#6a1b9a; }
+.kc-term-card.client  { border-left-color:#1565c0; }
+.kc-term-card.pkce    { border-left-color:#2e7d32; }
+.kc-term-card.roles   { border-left-color:#e65100; }
+.kc-term-card.scope   { border-left-color:#00695c; }
+.kc-term-card h5 { font-weight:800; font-size:.98rem; margin-bottom:.4rem; }
+.kc-term-card.realm  h5 { color:#4a148c; }
+.kc-term-card.client h5 { color:#0d47a1; }
+.kc-term-card.pkce   h5 { color:#1b5e20; }
+.kc-term-card.roles  h5 { color:#bf360c; }
+.kc-term-card.scope  h5 { color:#004d40; }
+.kc-term-card p { font-size:.85rem; color:#546e7a; line-height:1.7; margin:0; }
+
+/* ── Screenshot placeholder ──────────────────────────────────── */
+.screenshot-placeholder {
+  background: linear-gradient(135deg, #f0f4ff 0%, #e8eeff 100%);
+  border: 2px dashed var(--rag-border);
+  border-radius: 12px;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  color: var(--rag-text-muted);
+  font-size: .85rem;
+}
+.screenshot-placeholder .ph-icon { font-size:2.5rem; margin-bottom:.5rem; opacity:.5; }
+.screenshot-placeholder p { margin:0; font-style:italic; }
+.screenshot-img {
+  width:100%; height:auto; display:block;
+  border-radius:10px;
+  border:1px solid var(--rag-border);
+  box-shadow:0 2px 12px rgba(21,101,192,.1);
+}
+
+/* ── Flow step (reuse from home) ─────────────────────────────── */
+.flow-step {
+  display:flex; align-items:flex-start; gap:1rem;
+  padding:.75rem 0; border-bottom:1px dashed var(--rag-border);
+}
+.flow-step:last-child { border-bottom:none; }
+.flow-num {
+  width:32px; height:32px; min-width:32px; border-radius:50%;
+  background:var(--rag-primary); color:#fff;
+  font-weight:800; font-size:.85rem;
+  display:flex; align-items:center; justify-content:center;
+}
+.flow-step h6 { font-weight:700; font-size:.9rem; color:var(--rag-text); margin:0 0 .2rem; }
+.flow-step p  { font-size:.82rem; color:#546e7a; margin:0; }
+
+/* ── Highlight callout ───────────────────────────────────────── */
+.callout {
+  border-radius:10px; padding:1rem 1.25rem; margin-top:1rem;
+  border-left:4px solid;
+}
+.callout.blue   { background:#e3f2fd; border-color:#1565c0; }
+.callout.purple { background:#f3e5f5; border-color:#6a1b9a; }
+.callout.green  { background:#e8f5e9; border-color:#2e7d32; }
+.callout.orange { background:#fff3e0; border-color:#e65100; }
+.callout p { font-size:.85rem; margin:0; line-height:1.7; }
+.callout p strong { display:block; margin-bottom:.25rem; }
+
+/* ── PKCE flow boxes ─────────────────────────────────────────── */
+.pkce-step {
+  background:#fff; border:1px solid var(--rag-border);
+  border-radius:10px; padding:.75rem 1rem;
+  font-size:.82rem; color:#37474f;
+  display:flex; align-items:center; gap:.75rem;
+}
+.pkce-step .ps-num {
+  width:28px; height:28px; min-width:28px; border-radius:50%;
+  background:#2e7d32; color:#fff; font-weight:800; font-size:.78rem;
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+.pkce-arrow { text-align:center; color:#90caf9; font-size:1.2rem; }
+
+/* ── Image zoom ───────────────────────────────────────────────── */
+.screenshot-img {
+  cursor: zoom-in;
+  transition: transform .35s ease, box-shadow .35s ease;
+}
+.screenshot-img.zoomed {
+  cursor: zoom-out;
+  transform: scale(2.2);
+  box-shadow: 0 24px 72px rgba(0,0,0,.45);
+  position: relative;
+  z-index: 200;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Hero ──────────────────────────────────────────────────────────────── -->
+<div class="iam-hero">
+  <div class="iam-hero-badge"><i class="bi bi-shield-lock-fill"></i> Security Deep Dive</div>
+  <h1>IAM · OAuth2 · OIDC · Keycloak</h1>
+  <p>A plain-English guide to Identity & Access Management — from what it is, to how OAuth2 and OIDC work, to why Keycloak is the gold standard open-source choice.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 1 — IAM Purpose
+     ══════════════════════════════════════════════════════════════════════ -->
+<h2 class="section-heading mb-1">1. Identity &amp; Access <span>Management</span></h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-shield-check-fill" style="color:#6a1b9a;"></i></div>
+    <div>
+      <p class="rag-card-title">What is IAM and why does every organisation need it?</p>
+      <p class="rag-card-sub">Identity & Access Management — the front door to every digital system</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <p>
+    <strong>Identity &amp; Access Management (IAM)</strong> is the discipline of ensuring that <em>the right people</em>
+    have access to <em>the right resources</em> at <em>the right time</em> — and nobody else does.
+    It answers two fundamental questions every system must ask: <strong>"Who are you?"</strong> (Identity) and
+    <strong>"What are you allowed to do?"</strong> (Access).
+  </p>
+  <p>
+    Without IAM, every application would need to build its own login system, manage its own passwords, and define
+    its own permission rules — duplicating effort, creating inconsistency, and multiplying security risk across
+    every system in the organisation. IAM centralises all of this into a single, trusted authority.
+  </p>
+
+  <div class="row g-3 mt-1">
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num" style="background:#6a1b9a;">🪪</div>
+        <div>
+          <h6>Identity</h6>
+          <p>Establishing and verifying who someone is — a person, a service, or a device.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num" style="background:#1565c0;">🔑</div>
+        <div>
+          <h6>Access Control</h6>
+          <p>Deciding what an authenticated identity is permitted to see, do, or modify.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num" style="background:#2e7d32;">📋</div>
+        <div>
+          <h6>Audit &amp; Compliance</h6>
+          <p>Recording who did what and when — essential for security investigation and regulation.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout blue mt-3">
+    <p><strong>🏢 Enterprise reality:</strong>
+    A Fortune 500 company may have 80,000 employees, 400 internal applications, 50 cloud services, and thousands of
+    API integrations. IAM is the single system that determines who can log into what — replacing per-app passwords
+    with a unified, auditable identity layer.</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 2 — Authentication
+     ══════════════════════════════════════════════════════════════════════ -->
+<h2 class="section-heading mb-1">2. <span>Authentication</span> — Proving Who You Are</h2>
+<hr class="rag-divider" />
+
+<div class="row g-3 mb-4">
+
+  <div class="col-md-6">
+    <div class="concept-card purple">
+      <div class="concept-icon" style="background:#f3e5f5;">🪪</div>
+      <h5>What is Authentication?</h5>
+      <p>
+        Authentication (often shortened to <strong>AuthN</strong>) is the process of <em>verifying your claimed identity</em>.
+        You say "I am Alice." Authentication asks for proof — something you know (password), something you have
+        (phone/OTP), or something you are (fingerprint). Only after proof is accepted are you considered "authenticated."
+      </p>
+      <p class="mt-2">
+        Authentication answers the question: <strong>"Are you really who you say you are?"</strong>
+      </p>
+      <div class="analogy-box">
+        <div class="analogy-box-inner purple">
+          <div class="analogy-label purple"><i class="bi bi-person-walking"></i> Real-life analogy</div>
+          <div class="analogy-text">
+            Imagine arriving at a hotel. You say <em>"I have a reservation under Smith."</em>
+            The receptionist asks for your <strong>passport or ID</strong>. You show it, they verify the photo matches
+            your face, and confirm you're the right person. That verification step is Authentication —
+            proving you are who you claim to be.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="concept-card purple">
+      <div class="concept-icon" style="background:#ede7f6;">🔐</div>
+      <h5>Authentication Methods</h5>
+      <p>Modern systems support multiple factors of authentication, layered for stronger security:</p>
+      <div class="mt-2" style="display:flex;flex-direction:column;gap:.6rem;">
+        <div class="token-card" style="border:none;border-left:5px solid #6a1b9a;background:#ffffff;border-radius:10px;padding:.9rem 1rem;">
+          <span class="token-badge" style="background:#6a1b9a;color:#fff;">Factor 1 — Knowledge</span>
+          <p style="color:#212121;"><strong>Something you know:</strong> password, PIN, security question. Weakest alone — passwords can be stolen or guessed.</p>
+        </div>
+
+        <div class="token-card" style="border:none;border-left:5px solid #1565c0;background:#ffffff;border-radius:10px;padding:.9rem 1rem;">
+          <span class="token-badge" style="background:#1565c0;color:#fff;">Factor 2 — Possession</span>
+          <p style="color:#212121;"><strong>Something you have:</strong> phone (OTP app), hardware key (YubiKey), smart card. Much stronger — requires physical access.</p>
+        </div>
+
+        <div class="token-card" style="border:none;border-left:5px solid #2e7d32;background:#ffffff;border-radius:10px;padding:.9rem 1rem;">
+          <span class="token-badge" style="background:#2e7d32;color:#fff;">Factor 3 — Inherence</span>
+          <p style="color:#212121;"><strong>Something you are:</strong> fingerprint, face scan, retina. Biometric — hardest to fake but needs hardware support.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 3 — Authorization
+     ══════════════════════════════════════════════════════════════════════ -->
+<h2 class="section-heading mb-1">3. <span>Authorization</span> — What You're Allowed to Do</h2>
+<hr class="rag-divider" />
+
+<div class="row g-3 mb-4">
+
+  <div class="col-md-6">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#fff3e0;">🔓</div>
+      <h5>What is Authorization?</h5>
+      <p>
+        Authorization (often shortened to <strong>AuthZ</strong>) happens <em>after</em> authentication.
+        Once the system knows who you are, Authorization determines <em>what you're permitted to do</em>.
+        Two authenticated users can have very different permissions — a manager may approve expenses
+        while an intern may only view them.
+      </p>
+      <p class="mt-2">
+        Authorization answers the question: <strong>"Now that we know it's you — what can you actually do?"</strong>
+      </p>
+      <div class="analogy-box">
+        <div class="analogy-box-inner orange">
+          <div class="analogy-label orange"><i class="bi bi-building"></i> Real-life analogy</div>
+          <div class="analogy-text">
+            Back at the hotel: you've shown your ID and checked in (Authentication ✅).
+            Now your <strong>key card</strong> only opens your room on floor 7 — not the penthouse suite,
+            the staff kitchen, or the server room. <em>What your key card can open</em> is Authorization.
+            Different guests have different key card permissions even though they've all authenticated.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="concept-card orange">
+      <div class="concept-icon" style="background:#fff3e0;">⚖️</div>
+      <h5>AuthN vs AuthZ — The Critical Difference</h5>
+      <div class="mt-2" style="display:flex;flex-direction:column;gap:.75rem;">
+        <div class="p-3 rounded-3" style="background:#f3e5f5;border-left:4px solid #6a1b9a;">
+          <div class="fw-700 mb-1" style="color:#4a148c;font-size:.9rem;">🪪 Authentication (AuthN)</div>
+          <div style="font-size:.83rem;color:#546e7a;">
+            <strong>Verifies identity.</strong> Happens first. Binary result: authenticated or not.
+            Examples: login with password, face ID unlock, smart card swipe.
+          </div>
+        </div>
+        <div class="p-3 rounded-3" style="background:#fff3e0;border-left:4px solid #e65100;">
+          <div class="fw-700 mb-1" style="color:#bf360c;font-size:.9rem;">🔓 Authorization (AuthZ)</div>
+          <div style="font-size:.83rem;color:#546e7a;">
+            <strong>Grants permissions.</strong> Happens after AuthN. Granular result: roles, scopes, policies.
+            Examples: admin can delete, viewer can only read, finance team can see salary data.
+          </div>
+        </div>
+        <div class="callout green" style="margin-top:0;">
+          <p><strong>🔑 Key rule:</strong>
+          You cannot have Authorization without Authentication. You must first prove who you are before the system
+          can decide what you're allowed to do. They always happen in this order.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 4 — OAuth2
+     ══════════════════════════════════════════════════════════════════════ -->
+<h2 class="section-heading mb-1">4. <span>OAuth2</span> — History, Purpose &amp; Tokens</h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-key-fill" style="color:#1565c0;"></i></div>
+    <div>
+      <p class="rag-card-title">What is OAuth2 and why was it invented?</p>
+      <p class="rag-card-sub">The authorization framework that powers "Sign in with Google"</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <p>
+        <strong>OAuth 2.0</strong> (Open Authorization 2.0) is an industry-standard <em>authorization framework</em>
+        published as RFC 6749 in 2012. It was designed to solve a specific problem: how can a third-party application
+        access resources on your behalf <em>without you giving it your password</em>?
+      </p>
+      <p>
+        Before OAuth, if you wanted a calendar app to read your Google Calendar, you'd have to give it your
+        Google password — which meant it could do <em>anything</em> with your account. OAuth2 replaced this with
+        a <strong>delegated authorization</strong> model: you grant the app a limited, revocable permission token instead.
+      </p>
+      <div class="callout blue">
+        <p><strong>📅 Brief history:</strong>
+        OAuth 1.0 (2007) was created by Twitter and others but was complex to implement. OAuth 2.0 (2012) simplified
+        the flow, removed cryptographic signing requirements, and became the universal standard.
+        Today it underpins "Sign in with Google," "Login with GitHub," and virtually every modern API.</p>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <p class="fw-700 mb-2" style="color:var(--rag-text);font-size:.9rem;">The Four OAuth2 Roles</p>
+      <div style="display:flex;flex-direction:column;gap:.5rem;">
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#1565c0;">👤</div>
+          <div><strong>Resource Owner</strong> — You, the user who owns the data and grants permission.</div>
+        </div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#6a1b9a;">📱</div>
+          <div><strong>Client</strong> — The application requesting access (e.g., the calendar app).</div>
+        </div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#e65100;">🗄️</div>
+          <div><strong>Resource Server</strong> — The API holding your data (e.g., Google Calendar API).</div>
+        </div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#2e7d32;">🔐</div>
+          <div><strong>Authorization Server</strong> — The trusted server issuing tokens (e.g., Keycloak, Google Auth).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OAuth2 Tokens -->
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-ticket-detailed-fill" style="color:#1565c0;"></i></div>
+    <div>
+      <p class="rag-card-title">OAuth2 Tokens — Access, ID &amp; Refresh</p>
+      <p class="rag-card-sub">The three credentials that make the OAuth2 world go round</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="token-card access">
+        <span class="token-badge access">ACCESS TOKEN</span>
+        <h6>🎫 Access Token</h6>
+        <p>
+          A short-lived credential (typically 5–60 minutes) that proves the client is authorised to call
+          a specific API. Included in every API request as a Bearer token in the HTTP header.
+        </p>
+        <div class="analogy-box-inner blue mt-2">
+          <div class="analogy-label blue"><i class="bi bi-lightbulb"></i> Analogy</div>
+          <div class="analogy-text">
+            Like a <strong>cinema ticket</strong> — it lets you into theatre 3 for the 8pm showing.
+            It's only valid for that specific show and expires when the film ends.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="token-card id">
+        <span class="token-badge id">ID TOKEN</span>
+        <h6>🪪 ID Token</h6>
+        <p>
+          A JWT (JSON Web Token) containing information <em>about the user</em> — their name, email, roles,
+          and unique identifier. Added by OIDC on top of OAuth2. Used by the client app to know <em>who</em>
+          is logged in, not just <em>that</em> someone is logged in.
+        </p>
+        <div class="analogy-box-inner purple mt-2">
+          <div class="analogy-label purple"><i class="bi bi-lightbulb"></i> Analogy</div>
+          <div class="analogy-text">
+            Like your <strong>loyalty card</strong> — it doesn't grant access to anything, but it tells the
+            cinema your name, your membership tier, and your preferences.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="token-card refresh">
+        <span class="token-badge refresh">REFRESH TOKEN</span>
+        <h6>🔄 Refresh Token</h6>
+        <p>
+          A long-lived credential (hours to weeks) used to obtain a new Access Token when the current one
+          expires — without forcing the user to log in again. Stored securely by the client, never sent to APIs.
+        </p>
+        <div class="analogy-box-inner green mt-2">
+          <div class="analogy-label green"><i class="bi bi-lightbulb"></i> Analogy</div>
+          <div class="analogy-text">
+            Like a <strong>season pass</strong> — when your cinema ticket expires after the film,
+            you show your season pass at the desk to get a new ticket for the next showing without paying again.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screenshot placeholder for token decode -->
+  <div class="row g-3 mt-2">
+    <div class="col-12">
+      <p class="fw-700 mb-2" style="color:var(--rag-text-muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.5px;">
+        <i class="bi bi-camera me-1"></i> JWT Token Structure — add your screenshot from jwt.io here
+      </p>
+      <!-- Replace with: <img src="/static/img/jwt_token_decode.png" class="screenshot-img" alt="JWT token decoded" /> -->
+      <div class="screenshot-placeholder">
+        <div class="ph-icon">🔬</div>
+        <img src="/static/img/jwt_token_decode.png" class="screenshot-img" alt="JWT token decoded at jwt.io showing header, payload claims, and signature" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 5 — OIDC
+     ══════════════════════════════════════════════════════════════════════ -->
+<h2 class="section-heading mb-1">5. <span>OIDC</span> — OpenID Connect</h2>
+<hr class="rag-divider" />
+
+<div class="row g-3 mb-4">
+
+  <div class="col-md-6">
+    <div class="concept-card teal">
+      <div class="concept-icon" style="background:#e0f2f1;">🔗</div>
+      <h5>What is OIDC?</h5>
+      <p>
+        <strong>OpenID Connect (OIDC)</strong> is a thin <em>identity layer built on top of OAuth2</em>.
+        OAuth2 was designed purely for authorization ("can this app access my files?") but had no standard
+        way to answer "who is this user?" OIDC adds that answer.
+      </p>
+      <p class="mt-2">
+        OIDC standardises the <strong>ID Token</strong> (a JWT with user claims), the
+        <strong>UserInfo endpoint</strong>, and a set of standard claims (name, email, sub, etc.)
+        that any OIDC-compliant provider must support.
+      </p>
+      <div class="analogy-box">
+        <div class="analogy-box-inner teal">
+          <div class="analogy-label teal"><i class="bi bi-person-badge"></i> Real-life analogy</div>
+          <div class="analogy-text">
+            OAuth2 is like a <strong>valet parking ticket</strong> — it lets the valet move your car
+            (limited permission) without you handing over your house keys.
+            But the valet still doesn't know <em>your name</em>.
+            <br><br>
+            <strong>OIDC adds a name tag</strong> to that valet ticket — now the parking app also knows
+            who the car belongs to, their membership level, and their preferred parking spot.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="concept-card teal">
+      <div class="concept-icon" style="background:#e0f2f1;">🔄</div>
+      <h5>The OIDC Authorization Code Flow</h5>
+      <div class="mt-1" style="display:flex;flex-direction:column;gap:.4rem;">
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#004d40;">1</div>
+          <div><strong>User clicks "Login"</strong> — app redirects user's browser to the OIDC provider (Keycloak).</div>
+        </div>
+        <div class="pkce-arrow">↓</div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#004d40;">2</div>
+          <div><strong>User authenticates</strong> — enters credentials at Keycloak login page. App never sees the password.</div>
+        </div>
+        <div class="pkce-arrow">↓</div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#004d40;">3</div>
+          <div><strong>Keycloak redirects back</strong> — with a short-lived authorization <strong>code</strong> in the URL.</div>
+        </div>
+        <div class="pkce-arrow">↓</div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#004d40;">4</div>
+          <div><strong>App exchanges code</strong> — server-to-server call to Keycloak token endpoint.</div>
+        </div>
+        <div class="pkce-arrow">↓</div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#2e7d32;">5</div>
+          <div><strong>Receives 3 tokens</strong> — Access Token + ID Token + Refresh Token. ✅ User is logged in.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 6 — IAM Providers Comparison
+     ══════════════════════════════════════════════════════════════════════ -->
+<h2 class="section-heading mb-1">6. Commercial IAM Providers vs. <span>Keycloak</span></h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-building-gear" style="color:#1565c0;"></i></div>
+    <div>
+      <p class="rag-card-title">The IAM Marketplace — Commercial Giants and Open Source Champions</p>
+      <p class="rag-card-sub">Who are the players and how does Keycloak compare?</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+
+  <div class="row g-3 mb-3">
+
+    <div class="col-md-3">
+      <div class="concept-card">
+        <div class="concept-icon" style="background:#e3f2fd;font-size:1.4rem;">🪟</div>
+        <h5>Microsoft Entra ID</h5>
+        <p>
+          Formerly Azure Active Directory. Microsoft's enterprise IAM cloud service, deeply integrated with
+          Microsoft 365, Azure, and the Windows ecosystem. Dominant in enterprises already on Microsoft stack.
+          Supports OIDC, SAML, MFA, Conditional Access, and Privileged Identity Management.
+        </p>
+        <div class="mt-2">
+          <span class="provider-badge pb-commercial">Commercial SaaS</span>
+          <span class="provider-badge pb-commercial ms-1">Per-user pricing</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="concept-card">
+        <div class="concept-icon" style="background:#e0f2f1;font-size:1.4rem;">🔷</div>
+        <h5>Okta</h5>
+        <p>
+          The gold-standard SaaS IAM provider for cloud-first organisations. Renowned for its ease of
+          integration, Universal Directory, Lifecycle Management, and extensive pre-built app integrations
+          (7,000+ in the OIN catalogue). Strong in startups and mid-market.
+        </p>
+        <div class="mt-2">
+          <span class="provider-badge pb-commercial">Commercial SaaS</span>
+          <span class="provider-badge pb-commercial ms-1">Per-user pricing</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="concept-card">
+        <div class="concept-icon" style="background:#fff3e0;font-size:1.4rem;">🏔️</div>
+        <h5>Ping Identity</h5>
+        <p>
+          Enterprise-grade IAM with a focus on hybrid deployments (on-premise + cloud). Strong in
+          financial services, healthcare, and government. Supports complex federation scenarios,
+          API security, and fine-grained authorization. Often chosen by organisations needing
+          on-premise control with enterprise SLA.
+        </p>
+        <div class="mt-2">
+          <span class="provider-badge pb-commercial">Commercial</span>
+          <span class="provider-badge pb-commercial ms-1">On-prem + SaaS</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="concept-card green">
+        <div class="concept-icon" style="background:#e8f5e9;font-size:1.4rem;">🔴</div>
+        <h5>Keycloak</h5>
+        <p>
+          Red Hat's open-source IAM solution — <strong>enterprise-grade, free, and self-hosted</strong>.
+          Supports OIDC, OAuth2, SAML 2.0, LDAP/AD federation, social login, MFA, fine-grained authorization,
+          custom login themes, and a full admin console. Production-proven at Fortune 500 scale.
+        </p>
+        <div class="mt-2">
+          <span class="provider-badge pb-opensource">Open Source</span>
+          <span class="provider-badge pb-opensource ms-1">Free</span>
+          <span class="provider-badge pb-opensource ms-1">Self-hosted</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Comparison Table -->
+  <div class="table-responsive">
+    <table class="table table-bordered provider-table mb-0">
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th>🪟 Entra ID</th>
+          <th>🔷 Okta</th>
+          <th>🏔️ Ping Identity</th>
+          <th>🔴 Keycloak</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Cost</strong></td>
+          <td>$$$ per user/month</td>
+          <td>$$$ per user/month</td>
+          <td>$$$ per user/month</td>
+          <td><span class="provider-badge pb-opensource">Free (open source)</span></td>
+        </tr>
+        <tr>
+          <td><strong>Hosting</strong></td>
+          <td>Cloud only</td>
+          <td>Cloud only</td>
+          <td>On-prem + Cloud</td>
+          <td>Self-hosted / Cloud</td>
+        </tr>
+        <tr>
+          <td><strong>OIDC / OAuth2</strong></td>
+          <td>✅</td><td>✅</td><td>✅</td>
+          <td>✅</td>
+        </tr>
+        <tr>
+          <td><strong>SAML 2.0</strong></td>
+          <td>✅</td><td>✅</td><td>✅</td>
+          <td>✅</td>
+        </tr>
+        <tr>
+          <td><strong>Identity Federation</strong></td>
+          <td>✅ Azure AD B2B</td>
+          <td>✅ Okta Inbound Fed</td>
+          <td>✅ Strong</td>
+          <td>✅ Built-in broker</td>
+        </tr>
+        <tr>
+          <td><strong>Social Login</strong></td>
+          <td>✅</td><td>✅</td><td>✅</td>
+          <td>✅ 20+ providers</td>
+        </tr>
+        <tr>
+          <td><strong>MFA</strong></td>
+          <td>✅</td><td>✅</td><td>✅</td>
+          <td>✅ TOTP, WebAuthn</td>
+        </tr>
+        <tr>
+          <td><strong>Custom Themes</strong></td>
+          <td>Limited</td><td>Limited</td><td>Limited</td>
+          <td>✅ Full FreeMarker themes</td>
+        </tr>
+        <tr>
+          <td><strong>Data Residency</strong></td>
+          <td>Microsoft DCs</td><td>Okta DCs</td><td>Your DC</td>
+          <td><span class="provider-badge pb-opensource">Your infrastructure</span></td>
+        </tr>
+        <tr>
+          <td><strong>Vendor Lock-in</strong></td>
+          <td>High</td><td>High</td><td>Medium</td>
+          <td><span class="provider-badge pb-opensource">None — open standards</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout green mt-3">
+    <p><strong>🔴 Why enterprises choose Keycloak:</strong>
+    Zero licensing cost, full data sovereignty (runs on your own servers), complete customisation,
+    and enterprise features identical to paid alternatives. Used in production by Red Hat, Deutsche Telekom,
+    the European Commission, and thousands of Fortune 500 deployments. Ideal for regulated industries
+    where data must not leave your own infrastructure.</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 7 — Keycloak Concepts: Realm, Client, PKCE
+     ══════════════════════════════════════════════════════════════════════ -->
+<h2 class="section-heading mb-1">7. Keycloak Core <span>Concepts</span></h2>
+<hr class="rag-divider" />
+
+
+<!-- Realm -->
+    <!-- Realm -->
+<div class="kc-term-card realm mb-3">
+  <h5>🏰 What is a Realm?</h5>
+  <p>
+    A <strong>Realm</strong> is Keycloak's top-level organisational container. It holds everything related to
+    a single security domain: its users, roles, groups, clients, identity providers, authentication flows,
+    and token policies. Realms are completely isolated from each other — users in Realm A cannot see or access
+    Realm B's resources.
+  </p>
+  <div class="row g-3 mt-1 align-items-stretch">
+    <div class="col-md-6 d-flex flex-column gap-2">
+
+      <div class="analogy-box-inner purple">
+        <div class="analogy-label purple"><i class="bi bi-building"></i> Analogy</div>
+        <div class="analogy-text">
+          Think of Keycloak as a <strong>multi-storey office building</strong>.
+          Each floor is a completely separate company — they share the building (Keycloak instance)
+          but have their own reception, security badges, employees, and rules. That company's floor = a Realm.
+          The <code>master</code> realm is Keycloak's own admin realm — like the building management company.
+          You create your own realms (e.g., <code>rag-explainer</code>) for your applications.
+        </div>
+      </div>
+
+      <div class="callout purple flex-grow-1" style="background:#f3e5f5;border-color:#6a1b9a;">
+        <p class="mb-2"><strong>🏰 What lives inside a Realm?</strong></p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.35rem .75rem;font-size:.82rem;color:#37474f;">
+          <div>👥 <strong>Users &amp; Groups</strong><br><span style="color:#78909c;font-size:.78rem;">who can log in</span></div>
+          <div>📱 <strong>Clients</strong><br><span style="color:#78909c;font-size:.78rem;">apps using this realm</span></div>
+          <div>👑 <strong>Realm &amp; Client Roles</strong><br><span style="color:#78909c;font-size:.78rem;">what users can do</span></div>
+          <div>🔗 <strong>Identity Providers</strong><br><span style="color:#78909c;font-size:.78rem;">social, LDAP, SAML</span></div>
+          <div>🔄 <strong>Authentication Flows</strong><br><span style="color:#78909c;font-size:.78rem;">login steps, MFA rules</span></div>
+          <div>⏱️ <strong>Token &amp; Session Policies</strong><br><span style="color:#78909c;font-size:.78rem;">how long tokens last</span></div>
+        </div>
+      </div>
+
+      <div class="callout blue" style="margin-top:0;">
+        <p class="mb-0"><strong>🔑 The master realm rule:</strong>
+        Never use the <code>master</code> realm for your own applications — it is Keycloak's
+        administrative realm only. Always create a dedicated realm per project
+        (<code>rag-explainer</code>, <code>nexusbank</code>, <code>nexuschain</code>)
+        to keep security domains cleanly separated.</p>
+      </div>
+
+    </div>
+    <div class="col-md-6 d-flex flex-column">
+      <p class="fw-700 mb-1" style="font-size:.78rem;color:var(--rag-text-muted);text-transform:uppercase;">
+        <i class="bi bi-camera me-1"></i> Keycloak Realm Admin Console
+      </p>
+      <img src="/static/img/kc_realm_list.png"
+           class="screenshot-img flex-grow-1"
+           style="object-fit:cover;min-height:0;"
+           alt="Keycloak Realm Admin Console" />
+    </div>
+  </div>
+</div>
+    <!-- OIDC Client -->
+<div class="kc-term-card client mb-3">
+  <h5>📱 What is an OIDC Client?</h5>
+  <p>
+    A <strong>Client</strong> in Keycloak represents an application that wants to use Keycloak for authentication.
+    Every application that integrates with Keycloak must be registered as a client. The client configuration
+    defines how the application communicates with Keycloak — its redirect URIs, whether it's public or
+    confidential, what scopes it can request, and which protocol (OIDC or SAML) it uses.
+  </p>
+  <div class="row g-3 mt-1">
+    <div class="col-md-3">
+      <div class="token-card access">
+        <span class="token-badge access">PUBLIC CLIENT</span>
+        <p>Cannot keep a secret (browser apps, mobile apps). Uses PKCE instead of a client secret. This RAG Explainer app is a public client.</p>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="token-card id">
+        <span class="token-badge id">CONFIDENTIAL CLIENT</span>
+        <p>Can securely store a client_secret (server-side apps). Uses the secret to authenticate with Keycloak during token exchange.</p>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <p class="fw-700 mb-1" style="font-size:.78rem;color:var(--rag-text-muted);text-transform:uppercase;">
+        <i class="bi bi-camera me-1"></i> Client Settings — Page 1
+      </p>
+      <img src="/static/img/kc_client_settings-1.png"
+           class="screenshot-img"
+           alt="Keycloak client settings page 1" />
+    </div>
+    <div class="col-md-3">
+      <p class="fw-700 mb-1" style="font-size:.78rem;color:var(--rag-text-muted);text-transform:uppercase;">
+        <i class="bi bi-camera me-1"></i> Client Settings — Page 2
+      </p>
+      <img src="/static/img/kc_client_settings-2.png"
+           class="screenshot-img"
+           alt="Keycloak client settings page 2" />
+    </div>
+  </div>
+</div>
+
+<!-- PKCE -->
+<div class="kc-term-card pkce mb-3">
+  <h5>🔒 What is PKCE and why does it matter?</h5>
+  <p>
+    <strong>PKCE</strong> (Proof Key for Code Exchange, pronounced "pixy") is a security extension to OAuth2
+    that protects public clients (browser and mobile apps) from <em>authorization code interception attacks</em>.
+    Since public clients cannot store a secret, PKCE creates a one-time cryptographic proof that the app
+    that started the login is the same app completing it.
+  </p>
+
+  <div class="row g-3 mt-1">
+    <div class="col-lg-7">
+      <p class="fw-700 mb-2" style="color:var(--rag-text);font-size:.88rem;">How PKCE works (simplified):</p>
+      <div style="display:flex;flex-direction:column;gap:.4rem;">
+        <div class="pkce-step">
+          <div class="ps-num">1</div>
+          <div>App generates a random <strong>code_verifier</strong> (a long random string, kept secret locally).</div>
+        </div>
+        <div class="pkce-arrow">↓</div>
+        <div class="pkce-step">
+          <div class="ps-num">2</div>
+          <div>App hashes it with SHA-256 to create a <strong>code_challenge</strong> (the hash, safe to send).</div>
+        </div>
+        <div class="pkce-arrow">↓</div>
+        <div class="pkce-step">
+          <div class="ps-num">3</div>
+          <div>App sends <strong>code_challenge</strong> to Keycloak with the login request. Keycloak stores it.</div>
+        </div>
+        <div class="pkce-arrow">↓</div>
+        <div class="pkce-step">
+          <div class="ps-num">4</div>
+          <div>After login, Keycloak gives back an authorization <strong>code</strong> in the redirect URL.</div>
+        </div>
+        <div class="pkce-arrow">↓</div>
+        <div class="pkce-step">
+          <div class="ps-num">5</div>
+          <div>App sends the <strong>code + original code_verifier</strong> to exchange for tokens. Keycloak hashes the verifier and checks it matches the challenge. Only the original app has the verifier. ✅</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="analogy-box-inner green mb-2">
+        <div class="analogy-label green"><i class="bi bi-lock"></i> Analogy</div>
+        <div class="analogy-text">
+          PKCE is like a <strong>coat check ticket with a secret code</strong>.
+          You write a secret word, lock it in a box, and give the locked box to the coat check (Keycloak).
+          Anyone can steal the ticket (auth code), but without your secret word (verifier)
+          they can't retrieve your coat (tokens).
+        </div>
+      </div>
+      <!-- Screenshot placeholder -->
+      <p class="fw-700 mb-1" style="font-size:.78rem;color:var(--rag-text-muted);text-transform:uppercase;">
+        <i class="bi bi-camera me-1"></i> Screenshot: PKCE Setting on Client
+      </p>
+      <!-- Replace with: <img src="/static/img/kc_pkce_setting.png" class="screenshot-img" alt="PKCE setting" /> -->
+      <div class="screenshot-placeholder" style="padding:1rem;">
+        <div class="ph-icon" style="font-size:1.8rem;">🔒</div>
+      <img src="/static/img/kc_pkce_setting.png" class="screenshot-img" alt="PKCE setting" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 8 — Roles, Scopes, Mappers
+     ══════════════════════════════════════════════════════════════════════ -->
+    <!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 8 — Roles, Scopes, Mappers
+     ══════════════════════════════════════════════════════════════════════ -->
+<h2 class="section-heading mb-1">8. Roles · Scopes · <span>Mappers</span></h2>
+<hr class="rag-divider" />
+
+<div class="row g-3 mb-3">
+
+  <!-- Realm Roles -->
+ <div class="col-md-6">
+  <div class="kc-term-card roles h-100">
+    <h5>👑 Realm Roles</h5>
+    <p>
+      <strong>Realm Roles</strong> are global roles defined at the realm level and available to
+      <em>all clients</em> within that realm. They represent broad organisational permissions —
+      not tied to any specific application. In this RAG Explainer, <code>rag-admin</code> and
+      <code>rag-user</code> are realm roles.
+    </p>
+    <div class="analogy-box-inner orange mt-2">
+      <div class="analogy-label orange"><i class="bi bi-building"></i> Analogy</div>
+      <div class="analogy-text">
+        Like an <strong>employee badge colour</strong> in a company — a red badge means "manager" across
+        the entire building, regardless of which room they enter. Realm roles travel with the user
+        across all applications in the realm.
+      </div>
+    </div>
+    <!-- Full-width stacked screenshots -->
+    <div class="mt-3">
+      <p class="fw-700 mb-2" style="font-size:.78rem;color:var(--rag-text-muted);text-transform:uppercase;">
+        <i class="bi bi-camera me-1"></i> Keycloak Realm Roles — Screenshots
+      </p>
+      <div class="d-flex flex-column gap-2">
+        <div>
+          <p class="mb-1" style="font-size:.72rem;color:var(--rag-text-muted);">① Realm Roles List</p>
+          <img src="/static/img/kc_realm_roles-1.png"
+               class="screenshot-img"
+               style="width:100%;transition:transform .35s ease, box-shadow .35s ease;"
+               alt="Keycloak realm roles list" />
+        </div>
+        <div>
+          <p class="mb-1" style="font-size:.72rem;color:var(--rag-text-muted);">② Client Role Mapping</p>
+          <img src="/static/img/kc_realm_roles-2.png"
+               class="screenshot-img"
+               style="width:100%;transition:transform .35s ease, box-shadow .35s ease;"
+               alt="Keycloak realm roles client mapping" />
+        </div>
+        <div>
+          <p class="mb-1" style="font-size:.72rem;color:var(--rag-text-muted);">③ User Role Assignment</p>
+          <img src="/static/img/kc_realm_roles-3.png"
+               class="screenshot-img"
+               style="width:100%;transition:transform .35s ease, box-shadow .35s ease;"
+               alt="Keycloak realm roles user assignment" />
+        </div>
+{#        <div>#}
+{#          <p class="mb-1" style="font-size:.72rem;color:var(--rag-text-muted);">④ Role Details</p>#}
+{#          <img src="/static/img/kc_realm_roles-4.png"#}
+{#               class="screenshot-img"#}
+{#               style="width:100%;transition:transform .35s ease, box-shadow .35s ease;"#}
+{#               alt="Keycloak realm role details" />#}
+{#        </div>#}
+      </div>
+    </div>
+  </div>
+</div>
+
+  <!-- Client Roles -->
+<div class="col-md-6">
+  <div class="kc-term-card client h-100">
+    <h5>📱 Client Roles</h5>
+    <p>
+      <strong>Client Roles</strong> are roles scoped to a <em>specific client</em>. They represent
+      fine-grained permissions within one application — for example, a CRM client might have
+      <code>crm-read</code>, <code>crm-write</code>, and <code>crm-admin</code> client roles that have
+      no meaning to any other application in the realm.
+    </p>
+    <div class="analogy-box-inner blue mt-2">
+      <div class="analogy-label blue"><i class="bi bi-door-open"></i> Analogy</div>
+      <div class="analogy-text">
+        Like a <strong>room-specific access level</strong> within a building. Your general "manager" badge
+        (realm role) gets you through the front door, but the server room requires a specific
+        "server room: level 3" sticker (client role) on that badge — only meaningful for that one room.
+      </div>
+    </div>
+    <div class="callout blue mt-3">
+      <p class="mb-0"><strong>💡 Realm Role vs Client Role:</strong>
+      Assign a <em>Realm Role</em> when the permission should apply across your entire platform.
+      Assign a <em>Client Role</em> when the permission is meaningful only within one specific application.
+      Most enterprise setups use Realm Roles for broad access tiers and Client Roles for
+      application-specific feature flags.</p>
+    </div>
+    <div class="callout orange mt-2">
+      <p class="mb-2"><strong>🏗️ Real enterprise example:</strong></p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.35rem .75rem;font-size:.82rem;color:#37474f;">
+        <div>🏦 <strong>Realm Role: finance-user</strong><br><span style="color:#78909c;font-size:.78rem;">access to all finance apps</span></div>
+        <div>📊 <strong>Client Role: reports-export</strong><br><span style="color:#78909c;font-size:.78rem;">only in the reporting app</span></div>
+        <div>👔 <strong>Realm Role: hr-manager</strong><br><span style="color:#78909c;font-size:.78rem;">access to all HR systems</span></div>
+        <div>✏️ <strong>Client Role: payroll-edit</strong><br><span style="color:#78909c;font-size:.78rem;">only in the payroll app</span></div>
+        <div>🔴 <strong>Realm Role: rag-admin</strong><br><span style="color:#78909c;font-size:.78rem;">this app — full access</span></div>
+        <div>💬 <strong>Realm Role: rag-user</strong><br><span style="color:#78909c;font-size:.78rem;">this app — chat only</span></div>
+      </div>
+    </div>
+    <div class="callout purple mt-2" style="background:#f3e5f5;border-color:#6a1b9a;">
+      <p class="mb-0"><strong>⚠️ Common mistake to avoid:</strong>
+      Don't put everything into Realm Roles. If a role is only meaningful to one application,
+      make it a Client Role — it keeps your token payload small, your permission model readable,
+      and your audit trail clean. Realm Roles that accumulate over time become a maintenance
+      burden as the organisation grows.</p>
+    </div>
+{#      <div>#}
+{#          <p class="mb-1" style="font-size:.72rem;color:var(--rag-text-muted);">③ User Role Assignment</p>#}
+{#          <img src="/static/img/kc_realm_roles-3.png"#}
+{#               class="screenshot-img"#}
+{#               style="width:100%;transition:transform .35s ease, box-shadow .35s ease;"#}
+{#               alt="Keycloak realm roles user assignment" />#}
+{#        </div>#}
+      <div>
+          <p class="mb-1" style="font-size:.72rem;color:var(--rag-text-muted);">④ Role Details</p>
+          <img src="/static/img/kc_realm_roles-4.png"
+               class="screenshot-img"
+               style="width:100%;transition:transform .35s ease, box-shadow .35s ease;"
+               alt="Keycloak realm role details" />
+        </div>
+  </div>
+</div>
+
+</div>
+    <hr class="rag-divider" />
+
+
+
+<div class="row g-3 mb-4">
+
+  <!-- Client Scopes -->
+  <div class="col-md-6">
+    <div class="kc-term-card scope h-100">
+      <h5>🔭 Client Scopes</h5>
+      <p>
+        <strong>Client Scopes</strong> are reusable bundles of claims and roles that can be attached to
+        multiple clients. They define what information (claims) gets included in tokens when a client
+        requests a particular scope — for example, the built-in <code>profile</code> scope adds
+        <code>name</code>, <code>given_name</code>, and <code>picture</code> claims to the ID token.
+      </p>
+      <p class="mt-2">
+        The <strong>Dedicated Client Scope</strong> (named <code>{client-id}-dedicated</code>) is
+        automatically created for every client and holds that client's specific mappers. This is where
+        you add the <strong>User Realm Role mapper</strong> to include realm roles in tokens.
+      </p>
+      <div class="analogy-box-inner teal mt-2">
+        <div class="analogy-label teal"><i class="bi bi-collection"></i> Analogy</div>
+        <div class="analogy-text">
+          Like a <strong>subscription bundle</strong> — a "Premium" scope includes: your name, your
+          profile photo, and your subscription tier, all bundled together. Any app that requests
+          "Premium" scope gets all three pieces automatically.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mappers -->
+  <div class="col-md-6">
+    <div class="kc-term-card scope h-100" style="border-left-color:#6a1b9a;">
+      <h5>🗺️ Client Scope Mappers</h5>
+      <p>
+        <strong>Mappers</strong> are the rules inside a Client Scope that specify exactly what information
+        gets added to a token and how. Each mapper takes a piece of data from the user's profile or
+        their assigned roles and maps it into a specific claim in the JWT token.
+      </p>
+      <div class="mt-2" style="display:flex;flex-direction:column;gap:.5rem;">
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#6a1b9a;">📧</div>
+          <div><strong>User Property Mapper</strong> — maps a user attribute (e.g., email) to a JWT claim.</div>
+        </div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#e65100;">👑</div>
+          <div><strong>User Realm Role Mapper</strong> — maps realm roles into <code>realm_access.roles</code> in the token. <em>This is what was missing and caused the empty roles issue in this app!</em></div>
+        </div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#1565c0;">📱</div>
+          <div><strong>User Client Role Mapper</strong> — maps a specific client's roles into <code>resource_access.{client}.roles</code>.</div>
+        </div>
+        <div class="pkce-step">
+          <div class="ps-num" style="background:#004d40;">🏷️</div>
+          <div><strong>Hardcoded Claim Mapper</strong> — adds a static value to every token (e.g., <code>env: production</code>).</div>
+        </div>
+      </div>
+
+      <!-- Screenshot placeholder for mapper -->
+      <div class="mt-2">
+        <p class="fw-700 mb-1" style="font-size:.78rem;color:var(--rag-text-muted);text-transform:uppercase;">
+          <i class="bi bi-camera me-1"></i> Screenshot: User Realm Role Mapper
+        </p>
+        <!-- Replace with: <img src="/static/img/kc_realm_role_mapper.png" class="screenshot-img" alt="Realm role mapper" /> -->
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Summary card -->
+<div class="rag-card mb-4" style="background:linear-gradient(135deg,#f3e5f5 0%,#e3f2fd 50%,#e8f5e9 100%);">
+  <div class="rag-card-header">
+    <div class="rag-card-icon" style="background:#fff;">🎯</div>
+    <div>
+      <p class="rag-card-title">How It All Fits Together in This Application</p>
+      <p class="rag-card-sub">From user login to role-based page access — the complete picture</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <div style="display:flex;flex-direction:column;gap:.5rem;">
+    <div class="pkce-step">
+      <div class="ps-num" style="background:#6a1b9a;">1</div>
+      <div>User hits <code>localhost:6065</code> → <strong>Flask</strong> checks session → not authenticated → redirect to <code>/auth/login</code></div>
+    </div>
+    <div class="pkce-arrow">↓</div>
+    <div class="pkce-step">
+      <div class="ps-num" style="background:#1565c0;">2</div>
+      <div>Flask generates PKCE <code>code_verifier</code> + <code>code_challenge</code> → stores state in <code>_pkce_store</code> dict → redirects browser to <strong>Keycloak</strong> authorisation endpoint</div>
+    </div>
+    <div class="pkce-arrow">↓</div>
+    <div class="pkce-step">
+      <div class="ps-num" style="background:#e65100;">3</div>
+      <div>User enters credentials at <strong>Keycloak login page</strong> (realm: <code>rag-explainer</code>) → Keycloak authenticates → redirects back with <code>code</code> in URL</div>
+    </div>
+    <div class="pkce-arrow">↓</div>
+    <div class="pkce-step">
+      <div class="ps-num" style="background:#1565c0;">4</div>
+      <div>Flask callback exchanges <code>code + verifier</code> for <strong>Access Token + ID Token + Refresh Token</strong> via server-to-server call to Keycloak token endpoint</div>
+    </div>
+    <div class="pkce-arrow">↓</div>
+    <div class="pkce-step">
+      <div class="ps-num" style="background:#6a1b9a;">5</div>
+      <div>Flask decodes <strong>ID Token JWT</strong> → extracts <code>realm_access.roles</code> (via User Realm Role Mapper) → stores in Flask session</div>
+    </div>
+    <div class="pkce-arrow">↓</div>
+    <div class="pkce-step">
+      <div class="ps-num" style="background:#2e7d32;">6</div>
+      <div><strong>RBAC enforced:</strong> <code>@role_required("rag-admin")</code> decorator on <code>/admin/</code> route → <code>rag-admin</code> users see Document Admin page → <code>rag-user</code> gets 403 ✅</div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.screenshot-img').forEach(img => {
+  img.addEventListener('click', function () {
+    this.classList.toggle('zoomed');
+  });
+});
+
+document.addEventListener('click', function (e) {
+  if (!e.target.classList.contains('screenshot-img')) {
+    document.querySelectorAll('.screenshot-img.zoomed')
+            .forEach(img => img.classList.remove('zoomed'));
+  }
+});
+</script>
+{% endblock %}
