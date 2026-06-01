@@ -1,0 +1,1557 @@
+{% extends "base.html" %}
+{% block title %}App Architecture — Explained{% endblock %}
+
+{% block head_extra %}
+<style>
+.app-hero {
+  background: linear-gradient(135deg, #0d47a1 0%, #1565c0 35%, #00695c 75%, #00acc1 100%);
+  border-radius: 20px; padding: 3rem 2.5rem; color: #fff;
+  position: relative; overflow: hidden; margin-bottom: 2.5rem;
+}
+.app-hero::before {
+  content:''; position:absolute; inset:0;
+  background: radial-gradient(circle at 80% 30%, rgba(255,255,255,.07) 0%, transparent 55%);
+}
+.app-hero h1 { font-size:2.4rem; font-weight:800; letter-spacing:-1px; }
+.app-hero p  { font-size:1.05rem; opacity:.88; max-width:700px; }
+.app-hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600; margin-bottom:1rem;
+}
+/* Dep cards */
+.dep-card {
+  background:#fff; border:1px solid var(--rag-border); border-radius:14px;
+  padding:1.1rem 1.25rem; border-left:5px solid var(--rag-primary); height:100%;
+  transition: box-shadow .2s, transform .15s;
+}
+.dep-card:hover { box-shadow:0 6px 20px rgba(21,101,192,.12); transform:translateY(-2px); }
+.dep-card.flask  { border-left-color:#1565c0; }
+.dep-card.auth   { border-left-color:#6a1b9a; }
+.dep-card.rag    { border-left-color:#2e7d32; }
+.dep-card.ai     { border-left-color:#c62828; }
+.dep-card.util   { border-left-color:#e65100; }
+.dep-card.parse  { border-left-color:#00695c; }
+.dep-card h6 { font-weight:800; font-size:.92rem; margin-bottom:.25rem; }
+.dep-card.flask h6 { color:#0d47a1; }
+.dep-card.auth  h6 { color:#4a148c; }
+.dep-card.rag   h6 { color:#1b5e20; }
+.dep-card.ai    h6 { color:#b71c1c; }
+.dep-card.util  h6 { color:#bf360c; }
+.dep-card.parse h6 { color:#004d40; }
+.dep-card p { font-size:.82rem; color:#546e7a; margin:0; line-height:1.65; }
+.dep-version { display:inline-block; font-size:.68rem; font-weight:700; border-radius:6px; padding:1px 8px; margin-bottom:.4rem; background:#e3f2fd; color:#1565c0; }
+.dep-role { display:inline-block; font-size:.68rem; font-weight:700; border-radius:6px; padding:1px 8px; margin-left:4px; margin-bottom:.4rem; }
+.dep-role.core    { background:#e8f5e9; color:#1b5e20; }
+.dep-role.rag     { background:#f3e5f5; color:#4a148c; }
+.dep-role.auth    { background:#fff3e0; color:#e65100; }
+.dep-role.parsing { background:#e0f2f1; color:#004d40; }
+.dep-role.utility { background:#fce4ec; color:#c62828; }
+/* Code block */
+.code-block {
+  background:#0d1117; border-radius:12px; padding:1.25rem 1.5rem;
+  overflow-x:auto; font-family:'JetBrains Mono',monospace; font-size:.8rem;
+  line-height:1.8; color:#c9d1d9; border:1px solid #30363d;
+}
+.code-block .cm  { color:#8b949e; }
+.code-block .kw  { color:#ff7b72; }
+.code-block .fn  { color:#d2a8ff; }
+.code-block .st  { color:#a5d6ff; }
+.code-block .num { color:#79c0ff; }
+.code-block .imp { color:#7ee787; }
+/* Route cards */
+.route-card {
+  background:#fff; border:1px solid var(--rag-border); border-radius:14px;
+  padding:1.25rem; border-top:4px solid var(--rag-primary);
+}
+.route-card.admin { border-top-color:#e65100; }
+.route-card.auth  { border-top-color:#6a1b9a; }
+.route-card.chat  { border-top-color:#1565c0; }
+.route-card.svc   { border-top-color:#2e7d32; }
+.route-card h5 { font-weight:800; font-size:.98rem; margin-bottom:.5rem; }
+.route-card.admin h5 { color:#bf360c; }
+.route-card.auth  h5 { color:#4a148c; }
+.route-card.chat  h5 { color:#0d47a1; }
+.route-card.svc   h5 { color:#1b5e20; }
+/* Endpoint pills */
+.ep { display:inline-flex; align-items:center; gap:.4rem; font-family:'JetBrains Mono',monospace; font-size:.75rem; font-weight:700; border-radius:8px; padding:.25rem .7rem; margin:.2rem .2rem .2rem 0; }
+.ep.get  { background:#e8f5e9; color:#1b5e20; border:1px solid #a5d6a7; }
+.ep.post { background:#e3f2fd; color:#0d47a1; border:1px solid #90caf9; }
+.ep.sse  { background:#fff3e0; color:#e65100; border:1px solid #ffcc80; }
+.ep-method { font-size:.65rem; font-weight:800; border-radius:4px; padding:1px 5px; }
+.ep.get  .ep-method { background:#2e7d32; color:#fff; }
+.ep.post .ep-method { background:#1565c0; color:#fff; }
+.ep.sse  .ep-method { background:#e65100; color:#fff; }
+/* Flow steps */
+.flow-step { display:flex; align-items:flex-start; gap:1rem; padding:.65rem 0; border-bottom:1px dashed var(--rag-border); }
+.flow-step:last-child { border-bottom:none; }
+.flow-num { width:30px; height:30px; min-width:30px; border-radius:50%; background:var(--rag-primary); color:#fff; font-weight:800; font-size:.8rem; display:flex; align-items:center; justify-content:center; }
+.flow-step h6 { font-weight:700; font-size:.88rem; color:var(--rag-text); margin:0 0 .15rem; }
+.flow-step p  { font-size:.81rem; color:#546e7a; margin:0; }
+/* Callouts */
+.callout { border-radius:10px; padding:1rem 1.25rem; border-left:4px solid; margin-top:.75rem; }
+.callout.blue   { background:#e3f2fd; border-color:#1565c0; }
+.callout.purple { background:#f3e5f5; border-color:#6a1b9a; }
+.callout.green  { background:#e8f5e9; border-color:#2e7d32; }
+.callout.orange { background:#fff3e0; border-color:#e65100; }
+.callout.red    { background:#ffebee; border-color:#c62828; }
+.callout.teal   { background:#e0f2f1; border-color:#00695c; }
+.callout p { font-size:.84rem; margin:0; line-height:1.7; }
+/* Venv table */
+.venv-table th { background:var(--rag-surface-2); color:var(--rag-text); font-weight:700; font-size:.84rem; }
+.venv-table td { font-size:.82rem; vertical-align:middle; }
+/* Config row */
+.config-row { display:flex; align-items:flex-start; gap:.75rem; padding:.6rem 0; border-bottom:1px dashed var(--rag-border); font-size:.83rem; }
+.config-row:last-child { border-bottom:none; }
+.config-key { font-family:'JetBrains Mono',monospace; font-size:.75rem; font-weight:700; color:#0d47a1; background:#e3f2fd; border-radius:6px; padding:2px 8px; white-space:nowrap; flex-shrink:0; }
+.config-val { color:#546e7a; line-height:1.6; }
+/* Function card */
+.fn-card { background:#f8faff; border:1px solid var(--rag-border); border-radius:10px; padding:.85rem 1rem; margin-bottom:.6rem; }
+.fn-card .fn-name { font-family:'JetBrains Mono',monospace; font-size:.8rem; font-weight:700; color:#6a1b9a; margin-bottom:.3rem; }
+.fn-card p { font-size:.81rem; color:#546e7a; margin:0; line-height:1.6; }
+/* Arch layers */
+.arch-layer { border-radius:12px; padding:1rem 1.25rem; margin-bottom:.6rem; border-left:5px solid; }
+.arch-layer.browser  { background:#e3f2fd; border-color:#1565c0; }
+.arch-layer.flask    { background:#e8f5e9; border-color:#2e7d32; }
+.arch-layer.services { background:#f3e5f5; border-color:#6a1b9a; }
+.arch-layer.external { background:#fff3e0; border-color:#e65100; }
+.arch-layer h6 { font-weight:800; font-size:.9rem; margin-bottom:.3rem; }
+.arch-layer.browser  h6 { color:#0d47a1; }
+.arch-layer.flask    h6 { color:#1b5e20; }
+.arch-layer.services h6 { color:#4a148c; }
+.arch-layer.external h6 { color:#bf360c; }
+.arch-layer p { font-size:.82rem; color:#546e7a; margin:0; }
+/* inline step */
+.inline-step { background:#fff; border:1px solid var(--rag-border); border-radius:10px; padding:.65rem 1rem; display:flex; align-items:center; gap:.75rem; font-size:.82rem; color:#37474f; margin-bottom:.4rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="app-hero">
+  <div class="app-hero-badge"><i class="bi bi-diagram-3-fill"></i> Application Deep Dive</div>
+  <h1>RAG Explainer — App Architecture</h1>
+  <p>A complete walkthrough of every layer: dependencies, virtual environment, entry point, routes, and services — explained for developers and technical stakeholders.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<!-- ── Section 0: Architecture Overview ─────────────────────────────────── -->
+<h2 class="section-heading mb-1">Application <span>Architecture</span></h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-layers-fill" style="color:#1565c0;"></i></div>
+    <div>
+      <p class="rag-card-title">Four-Layer Architecture</p>
+      <p class="rag-card-sub">Browser → Flask Routes → Services → External Systems</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="arch-layer browser">
+        <h6>🌐 Layer 1 — Browser (Client)</h6>
+        <p>Bootstrap 5 HTML templates rendered by Jinja2. JavaScript handles SSE streaming for live pipeline progress and chat answers. All pages are server-rendered — no SPA framework needed.</p>
+      </div>
+      <div class="arch-layer flask">
+        <h6>🐍 Layer 2 — Flask Routes (app/routes/)</h6>
+        <p>Five blueprints handle all HTTP traffic: <code>auth</code> (OIDC/PKCE), <code>home</code> (landing), <code>admin</code> (document upload + SSE), <code>chat</code> (RAG query + LLM), <code>iam</code> (IAM explainer). Protected by <code>@login_required</code> and <code>@role_required</code> decorators.</p>
+      </div>
+      <div class="arch-layer services">
+        <h6>⚙️ Layer 3 — Services (app/services/)</h6>
+        <p>Three service modules contain all business logic: <code>auth_service.py</code> (PKCE, token handling, RBAC decorators), <code>rag_service.py</code> (parse → chunk → embed → store → retrieve), <code>logging_config.py</code> (structured rotating file + console logging).</p>
+      </div>
+      <div class="arch-layer external">
+        <h6>☁️ Layer 4 — External Systems</h6>
+        <p><strong>Keycloak 26</strong> (identity provider, OIDC token issuer), <strong>ChromaDB</strong> (local vector store on disk), <strong>Anthropic API</strong> (Claude Sonnet streaming), <strong>HuggingFace</strong> (sentence-transformers model downloaded on first run).</p>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <p class="fw-700 mb-2" style="color:var(--rag-text);font-size:.88rem;">Request lifecycle — a user asks a question:</p>
+      <div style="display:flex;flex-direction:column;">
+        <div class="flow-step">
+          <div class="flow-num" style="background:#6a1b9a;">1</div>
+          <div><h6>Browser → POST /chat/query</h6><p>JS sends <code>fetch()</code> POST with JSON <code>{"question": "...", "collection": "..."}</code>.</p></div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num" style="background:#1565c0;">2</div>
+          <div><h6>@login_required checks Flask session</h6><p>If no valid session → redirect to Keycloak login. Otherwise proceeds.</p></div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num" style="background:#1565c0;">3</div>
+          <div><h6>retrieve_context() — vector search</h6><p>Question embedded with MiniLM-L6-v2, cosine ANN search in ChromaDB, top-5 chunks returned.</p></div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num" style="background:#2e7d32;">4</div>
+          <div><h6>Anthropic API — streaming call</h6><p>System prompt + 5 chunks + question sent to Claude Sonnet. Response streams token by token.</p></div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num" style="background:#e65100;">5</div>
+          <div><h6>SSE events → browser</h6><p>Each token forwarded immediately as <code>event: answer</code>. Chat bubble types in real time.</p></div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num" style="background:#c62828;">6</div>
+          <div><h6>Context panel rendered</h6><p>After streaming: retrieved chunks sent as <code>event: context</code> and shown below answer.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Section 1: requirements.txt ──────────────────────────────────────── -->
+<h2 class="section-heading mb-1">1. <span>requirements.txt</span> — Dependencies Explained</h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-3">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-box-seam-fill" style="color:#2e7d32;"></i></div>
+    <div>
+      <p class="rag-card-title">What every dependency contributes to this app</p>
+      <p class="rag-card-sub">11 packages — each with a specific, irreplaceable job</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+
+ <div class="code-block mb-3" style="white-space:pre;">
+     <span class="cm"># requirements.txt</span>
+    <span class="imp">flask</span>==3.1.0          <span class="cm"># Web framework</span>
+    <span class="imp">flask-session</span>==0.8.0  <span class="cm"># Server-side sessions</span>
+    <span class="imp">requests</span>==2.32.3      <span class="cm"># HTTP client (Keycloak token exchange)</span>
+    <span class="imp">python-docx</span>==1.1.2    <span class="cm"># Word document parser</span>
+    <span class="imp">PyPDF2</span>==3.0.1          <span class="cm"># PDF text extractor</span>
+    <span class="imp">sentence-transformers</span>==3.3.1  <span class="cm"># Local embedding model</span>
+    <span class="imp">chromadb</span>==0.6.3        <span class="cm"># Vector database</span>
+    <span class="imp">tiktoken</span>==0.8.0        <span class="cm"># BPE tokeniser (sentence-transformers dep)</span>
+    <span class="imp">Werkzeug</span>==3.1.3        <span class="cm"># WSGI toolkit (secure_filename)</span>
+    <span class="imp">python-dotenv</span>==1.0.1   <span class="cm"># .env file loader</span>
+    <span class="imp">anthropic</span>              <span class="cm"># Claude LLM SDK</span>
+ </div>
+
+  <p class="fw-700 mb-2" style="color:var(--rag-text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.5px;">🐍 Web Framework</p>
+  <div class="row g-2 mb-3">
+    <div class="col-md-6">
+      <div class="dep-card flask">
+        <span class="dep-version">flask==3.1.0</span><span class="dep-role core">Core Framework</span>
+        <h6>Flask</h6>
+        <p>The web application framework. Handles HTTP routing, request/response lifecycle, Jinja2 template rendering, and the development server. Every URL in this app is defined using Flask's <code>@app.route()</code> decorators organised into Blueprints. Flask 3.x is the latest major version with full Python 3.12 support.</p>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="dep-card flask">
+        <span class="dep-version">Werkzeug==3.1.3</span><span class="dep-role core">WSGI Toolkit</span>
+        <h6>Werkzeug</h6>
+        <p>Flask's underlying WSGI toolkit. Used directly in this app for <code>secure_filename()</code> which sanitises uploaded filenames, preventing path traversal attacks where a filename like <code>../../etc/passwd</code> could write outside the upload folder. Flask depends on it internally; pinning ensures version consistency.</p>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="dep-card flask">
+        <span class="dep-version">flask-session==0.8.0</span><span class="dep-role auth">Session</span>
+        <h6>Flask-Session</h6>
+        <p>Extends Flask's default cookie-based session to support server-side session storage. Stores the authenticated user profile, roles, and tokens after the Keycloak OIDC callback. Configured as filesystem-backed for local development — for production, swap to Redis backend.</p>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="dep-card util">
+        <span class="dep-version">python-dotenv==1.0.1</span><span class="dep-role utility">Configuration</span>
+        <h6>python-dotenv</h6>
+        <p>Reads the <code>.env</code> file and injects variables into <code>os.environ</code> at startup via <code>load_dotenv()</code> in <code>run.py</code>. Keeps secrets (API keys, Keycloak credentials) out of source code. The <code>.env</code> file is in <code>.gitignore</code>; only <code>.env.example</code> is committed to Git.</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="fw-700 mb-2" style="color:var(--rag-text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.5px;">🔐 Authentication &amp; HTTP</p>
+  <div class="row g-2 mb-3">
+    <div class="col-md-6">
+      <div class="dep-card auth">
+        <span class="dep-version">requests==2.32.3</span><span class="dep-role auth">HTTP Client</span>
+        <h6>Requests</h6>
+        <p>Python's de-facto HTTP client library. Used exclusively in <code>auth_service.py</code> to make the server-to-server POST call to Keycloak's token endpoint during the PKCE code exchange. This is a back-channel call — the browser never sees it. Returns the Access Token, ID Token, and Refresh Token as JSON.</p>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="dep-card ai">
+        <span class="dep-version">anthropic</span><span class="dep-role rag">LLM Client</span>
+        <h6>Anthropic SDK</h6>
+        <p>Official Python SDK for the Anthropic API. Used in <code>chat.py</code> to call Claude Sonnet with streaming enabled — <code>client.messages.stream()</code> yields token-by-token text forwarded to the browser via SSE. Handles authentication, retries, and rate limit headers automatically.</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="fw-700 mb-2" style="color:var(--rag-text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.5px;">🧠 RAG Pipeline</p>
+  <div class="row g-2 mb-3">
+    <div class="col-md-6">
+      <div class="dep-card rag">
+        <span class="dep-version">sentence-transformers==3.3.1</span><span class="dep-role rag">Embeddings</span>
+        <h6>Sentence Transformers</h6>
+        <p>Loads and runs the <code>all-MiniLM-L6-v2</code> embedding model (384 dimensions) locally — no API call, no per-query cost. Used in <code>rag_service.py</code> to encode both document chunks during ingestion and user questions at query time. The same model must be used for both — vectors must share the same semantic space.</p>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="dep-card rag">
+        <span class="dep-version">chromadb==0.6.3</span><span class="dep-role rag">Vector Store</span>
+        <h6>ChromaDB</h6>
+        <p>Local persistent vector database. Stores document chunk embeddings with metadata. Uses <code>PersistentClient</code> writing to <code>vectorstore/</code> — survives server restarts. Cosine similarity ANN search. Breaking change in v0.6: <code>list_collections()</code> now returns strings, not Collection objects — required a code fix in this app.</p>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="dep-card parse">
+        <span class="dep-version">PyPDF2==3.0.1</span><span class="dep-role parsing">PDF Parser</span>
+        <h6>PyPDF2</h6>
+        <p>Extracts plain text from uploaded PDF files page by page in <code>rag_service.parse_pdf()</code>. Handles standard text-layer PDFs. Scanned PDFs (image-only) would need an OCR layer not included in this POC. Each page is extracted separately and joined with newlines before chunking.</p>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="dep-card parse">
+        <span class="dep-version">python-docx==1.1.2</span><span class="dep-role parsing">DOCX Parser</span>
+        <h6>python-docx</h6>
+        <p>Extracts text from <code>.docx</code> Word documents in <code>rag_service.parse_docx()</code>. Iterates over all paragraphs and joins non-empty ones. Handles headings, body text, and list items. Tables and text boxes are not extracted in this implementation — a production version would handle these.</p>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="dep-card util">
+        <span class="dep-version">tiktoken==0.8.0</span><span class="dep-role utility">Tokeniser</span>
+        <h6>tiktoken</h6>
+        <p>OpenAI's fast BPE tokeniser — included as a transitive dependency of <code>sentence-transformers</code>. Available for future use to count tokens before sending context to Claude to ensure the context window limit isn't exceeded. Not directly called in current code but available if the context assembly logic needs token budgeting.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Section 2: Virtual Environments ──────────────────────────────────── -->
+<h2 class="section-heading mb-1">2. Python <span>Virtual Environments</span></h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-box2-fill" style="color:#2e7d32;"></i></div>
+    <div>
+      <p class="rag-card-title">What is a venv and why does Python need one?</p>
+      <p class="rag-card-sub">The Python equivalent of Maven local repository + project-scoped classpath</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <p>A <strong>Python virtual environment</strong> (<code>.venv</code>) is an isolated Python installation containing its own interpreter and a private copy of all installed packages. Without it, every <code>pip install</code> goes into the global system Python — two projects needing different versions of the same library will conflict.</p>
+      <div class="callout green">
+        <p><strong>🐍 The problem it solves:</strong> Project A needs <code>flask==2.3.0</code>. Project B needs <code>flask==3.1.0</code>. Without a venv, installing one breaks the other. With a venv, each project has its own isolated Flask — they never interact.</p>
+      </div>
+      <div class="callout blue mt-2">
+        <p><strong>💻 How it works in this app:</strong><br>
+        <code>python3.12 -m venv .venv</code> — creates the isolated environment<br>
+        <code>source .venv/bin/activate</code> — switches your shell to use it<br>
+        <code>pip install -r requirements.txt</code> — installs all 11 deps into <code>.venv/</code><br>
+        <code>.venv/</code> is in <code>.gitignore</code> — never committed to Git</p>
+      </div>
+      <div class="callout orange mt-2">
+        <p><strong>⚠️ The macOS Homebrew complication:</strong> On macOS with Homebrew Python, <code>pip install</code> outside a venv fails with "externally-managed-environment". The fix is always creating a venv first with <code>--copies</code> flag: <code>python3.12 -m venv .venv --copies</code>. This copies binaries rather than symlinking into the Brew tree.</p>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <p class="fw-700 mb-2" style="color:var(--rag-text);font-size:.88rem;">Comparison with Java build tools:</p>
+      <div class="table-responsive">
+        <table class="table table-bordered venv-table mb-0">
+          <thead>
+            <tr><th>Concept</th><th>🐍 Python (pip + venv)</th><th>☕ Java (Maven/Gradle/ANT)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Dependency file</strong></td><td><code>requirements.txt</code></td><td><code>pom.xml</code> / <code>build.gradle</code></td></tr>
+            <tr><td><strong>Package registry</strong></td><td>PyPI (pypi.org)</td><td>Maven Central / JCenter</td></tr>
+            <tr><td><strong>Install command</strong></td><td><code>pip install -r requirements.txt</code></td><td><code>mvn install</code> / <code>gradle build</code></td></tr>
+            <tr><td><strong>Local cache</strong></td><td><code>.venv/lib/</code> (per project)</td><td><code>~/.m2/repository</code> (global)</td></tr>
+            <tr><td><strong>Isolation unit</strong></td><td>Virtual environment folder</td><td>Project classpath (compile scope)</td></tr>
+            <tr><td><strong>Lock file</strong></td><td><code>pip freeze &gt; requirements.txt</code></td><td><code>pom.xml</code> with exact versions</td></tr>
+            <tr><td><strong>Transitive deps</strong></td><td>pip resolves automatically</td><td>Maven/Gradle dependency tree</td></tr>
+            <tr><td><strong>Build scripts</strong></td><td><code>Makefile</code> or shell scripts</td><td>ANT <code>build.xml</code></td></tr>
+            <tr><td><strong>Activate/deactivate</strong></td><td><code>source .venv/bin/activate</code></td><td>No equivalent — classpath is project-scoped automatically</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout purple mt-2">
+        <p><strong>🔑 Key difference from Maven:</strong> Maven stores deps in a single global <code>~/.m2</code> cache shared across all projects. Python venvs copy the actual package files into each project's own folder — fully self-contained but using more disk space. Gradle's local build cache is closer to the venv model.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Section 3: run.py ─────────────────────────────────────────────────── -->
+<h2 class="section-heading mb-1">3. <span>run.py</span> — Application Entry Point</h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-play-circle-fill" style="color:#2e7d32;"></i></div>
+    <div>
+      <p class="rag-card-title">The Application Factory Pattern</p>
+      <p class="rag-card-sub">How Flask initialises, configures, and wires up all its components</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="code-block" style="white-space:pre;"><span class="kw">import</span> os
+<span class="kw">from</span> flask <span class="kw">import</span> Flask
+<span class="kw">from</span> dotenv <span class="kw">import</span> load_dotenv
+
+<span class="fn">load_dotenv</span>()  <span class="cm"># ① load .env vars</span>
+
+<span class="kw">from</span> app.services.logging_config <span class="kw">import</span> configure_logging
+<span class="fn">configure_logging</span>(log_dir=...)  <span class="cm"># ② init logging</span>
+
+<span class="kw">def</span> <span class="fn">create_app</span>():
+  app = <span class="fn">Flask</span>(__name__,
+    template_folder=<span class="st">"app/templates"</span>,
+    static_folder=<span class="st">"app/static"</span>)
+
+  <span class="cm"># ③ Session security</span>
+  app.config[<span class="st">"SECRET_KEY"</span>] = os.<span class="fn">getenv</span>(...)
+  app.config[<span class="st">"SESSION_COOKIE_SAMESITE"</span>] = <span class="st">"Lax"</span>
+  app.config[<span class="st">"SESSION_COOKIE_HTTPONLY"</span>] = <span class="kw">True</span>
+
+  <span class="cm"># ④ Keycloak config</span>
+  app.config[<span class="st">"KC_BASE_URL"</span>] = os.<span class="fn">getenv</span>(...)
+  app.config[<span class="st">"KC_REALM"</span>]    = os.<span class="fn">getenv</span>(...)
+  app.config[<span class="st">"KC_CLIENT_ID"</span>] = os.<span class="fn">getenv</span>(...)
+
+  <span class="cm"># ⑤ RAG pipeline config</span>
+  app.config[<span class="st">"CHUNK_SIZE"</span>]  = <span class="fn">int</span>(os.<span class="fn">getenv</span>(<span class="st">"CHUNK_SIZE"</span>, <span class="num">500</span>))
+  app.config[<span class="st">"EMBED_MODEL"</span>] = os.<span class="fn">getenv</span>(<span class="st">"EMBED_MODEL"</span>,
+                                  <span class="st">"all-MiniLM-L6-v2"</span>)
+
+  <span class="cm"># ⑥ Register blueprints</span>
+  <span class="kw">from</span> app.routes.auth  <span class="kw">import</span> auth_bp
+  <span class="kw">from</span> app.routes.admin <span class="kw">import</span> admin_bp
+  <span class="kw">from</span> app.routes.chat  <span class="kw">import</span> chat_bp
+  <span class="kw">from</span> app.routes.iam   <span class="kw">import</span> iam_bp
+  app.<span class="fn">register_blueprint</span>(auth_bp)
+  <span class="cm"># ... etc</span>
+  <span class="kw">return</span> app
+
+<span class="kw">if</span> __name__ == <span class="st">"__main__"</span>:
+  app = <span class="fn">create_app</span>()
+  app.<span class="fn">run</span>(port=<span class="num">6065</span>,
+         debug=<span class="kw">True</span>,
+         use_reloader=<span class="kw">False</span>)  <span class="cm"># ⑦ Critical!</span></div>
+    </div>
+    <div class="col-lg-7">
+      <p class="fw-700 mb-2" style="color:var(--rag-text);font-size:.88rem;">What each numbered step does:</p>
+      <div style="display:flex;flex-direction:column;">
+        <div class="config-row">
+          <span class="config-key">① load_dotenv()</span>
+          <span class="config-val">Reads <code>.env</code> and injects all variables into <code>os.environ</code> before any other code runs. This ensures <code>os.getenv("ANTHROPIC_API_KEY")</code> works anywhere in the app — including in service modules that don't import dotenv themselves.</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">② configure_logging()</span>
+          <span class="config-val">Called before <code>create_app()</code> — any errors during Flask initialisation are captured. Creates a rotating file handler (<code>logs/rag_explainer.log</code>, 5MB × 5 files) and a console handler. Silences noisy third-party loggers (chromadb, sentence_transformers, httpx).</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">③ SECRET_KEY</span>
+          <span class="config-val">Signs Flask's session cookies cryptographically. Must remain constant across restarts — if it changes, all active sessions are invalidated and every logged-in user gets logged out. This was the root cause of the early OAuth state mismatch bug: a random key was generated on each restart.</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">SESSION_COOKIE_SAMESITE=Lax</span>
+          <span class="config-val">Allows the session cookie to be sent on top-level browser navigations (like the Keycloak redirect back to <code>/auth/callback</code>) but blocks it on third-party embedded requests. Critical for the PKCE flow — without <code>Lax</code>, the session cookie wouldn't arrive on the callback.</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">SESSION_COOKIE_HTTPONLY=True</span>
+          <span class="config-val">Prevents JavaScript from reading the session cookie — protects against XSS attacks that could steal the cookie. The session contains the user's access token and role list, so this is important.</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">④ KC_* config keys</span>
+          <span class="config-val">All Keycloak connection details stored in <code>app.config</code>. Accessed in <code>auth_service.py</code> via <code>current_app.config[...]</code>. Using config rather than hardcoded constants means any Keycloak server URL can be used without code changes — just update <code>.env</code>.</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">⑤ CHUNK_SIZE / EMBED_MODEL</span>
+          <span class="config-val">RAG pipeline tuning parameters. Changing <code>CHUNK_SIZE=300</code> in <code>.env</code> and restarting gives smaller, more targeted chunks. Changing <code>EMBED_MODEL=all-mpnet-base-v2</code> upgrades to a higher-accuracy 768-dim model — no code changes needed.</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">⑥ Blueprints inside create_app()</span>
+          <span class="config-val">Blueprints are imported <em>inside</em> the factory function, not at the top of the file. This prevents circular imports — services import from Flask's <code>current_app</code> which only exists inside an app context, not at module load time.</span>
+        </div>
+        <div class="config-row">
+          <span class="config-key">⑦ use_reloader=False</span>
+          <span class="config-val"><strong>The most critical setting.</strong> Flask's debug reloader forks a child process to watch for file changes. The in-memory <code>_pkce_store</code> dict lives in the parent process. When Keycloak redirects to <code>/auth/callback</code>, the child process handles the request but has an empty <code>_pkce_store</code> — causing "OAuth state mismatch." <code>use_reloader=False</code> keeps a single process.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ── Section 4: Routes ─────────────────────────────────────────────────── -->
+<h2 class="section-heading mb-1">4. Routes — <span>HTTP Endpoints</span></h2>
+<hr class="rag-divider" />
+
+<!-- admin.py -->
+<div class="route-card admin mb-3">
+  <h5>🗂️ admin.py — Document Upload &amp; RAG Pipeline</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    Handles all document management. Every route requires <code>@role_required("rag-admin")</code> except <code>/collections</code> which uses <code>@login_required</code>.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="mb-2">
+        <span class="ep get"><span class="ep-method">GET</span> /admin/</span>
+        <span class="ep get"><span class="ep-method">GET</span> /admin/collections</span>
+        <span class="ep post"><span class="ep-method">POST</span> /admin/upload</span>
+        <span class="ep sse"><span class="ep-method">SSE</span> /admin/process</span>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">GET /admin/ — index()</div>
+        <p>Renders the admin dashboard. Calls <code>list_collections()</code> from <code>rag_service</code> to populate the indexed collections panel. Passes <code>user</code>, <code>roles</code>, and <code>collections</code> to Jinja2.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">POST /admin/upload — upload()</div>
+        <p>Receives the uploaded file as <code>multipart/form-data</code>. Validates extension against <code>ALLOWED_EXT = {".pdf", ".docx", ".doc"}</code>. Sanitises filename with Werkzeug's <code>secure_filename()</code> then saves to <code>UPLOAD_FOLDER</code>. Returns <code>{"ok": true, "filename": "..."}</code> JSON.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">GET /admin/process — process_stream() [SSE]</div>
+        <p>Reads <code>?filename=</code> from the query string. Calls <code>process_document_sse()</code> from <code>rag_service</code>. Wraps the generator in <code>Response(stream_with_context(gen), mimetype="text/event-stream")</code> with <code>Cache-Control: no-cache</code> and <code>X-Accel-Buffering: no</code> headers to prevent nginx from buffering the stream.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">GET /admin/collections — collections()</div>
+        <p>Returns <code>{"collections": ["name1", "name2"]}</code> JSON. Used by the admin page's "Refresh" button and the chat page's collection sidebar. Only needs <code>@login_required</code> — reading collection names is safe for all authenticated users.</p>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout orange">
+        <p><strong>🔒 RBAC design:</strong> <code>@role_required("rag-admin")</code> wraps <code>@login_required</code> — so it first checks authentication, then checks roles. Any user who isn't authenticated gets redirected to login. Any authenticated user without <code>rag-admin</code> gets a 403 page. The collections endpoint intentionally uses only <code>@login_required</code> so <code>rag-user</code> accounts can see which documents are available for chat.</p>
+      </div>
+      <div class="callout blue mt-2">
+        <p><strong>🛡️ Why secure_filename() matters:</strong> Without it, an attacker could upload a file named <code>../../../etc/cron.d/malicious</code> and write outside the uploads directory. Werkzeug strips directory separators and dangerous characters entirely.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <div class="route-card admin mb-3">
+  <h5>🗂️ admin.py — Document Upload &amp; RAG Pipeline</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    Handles all document management. Every route requires <code>@role_required("rag-admin")</code> except <code>/collections</code> which uses <code>@login_required</code>.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="mb-2">
+        <span class="ep get"><span class="ep-method">GET</span> /admin/</span>
+        <span class="ep get"><span class="ep-method">GET</span> /admin/collections</span>
+        <span class="ep post"><span class="ep-method">POST</span> /admin/upload</span>
+        <span class="ep sse"><span class="ep-method">SSE</span> /admin/process</span>
+      </div>
+      <div class="code-block" style="white-space:pre;font-size:.72rem;"><span class="cm">"""app/routes/admin.py — document upload + SSE RAG pipeline"""</span>
+<span class="kw">import</span> logging, os
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+<span class="kw">from</span> flask <span class="kw">import</span> Blueprint, current_app, render_template
+<span class="kw">from</span> flask <span class="kw">import</span> request, Response, session, stream_with_context, jsonify
+<span class="kw">from</span> werkzeug.utils <span class="kw">import</span> secure_filename
+<span class="kw">from</span> app.services.auth_service <span class="kw">import</span> role_required, login_required
+<span class="kw">from</span> app.services.rag_service <span class="kw">import</span> process_document_sse, list_collections
+
+admin_bp = <span class="fn">Blueprint</span>(<span class="st">"admin"</span>, __name__, url_prefix=<span class="st">"/admin"</span>)
+logger   = logging.<span class="fn">getLogger</span>(__name__)
+ALLOWED_EXT = {<span class="st">".pdf"</span>, <span class="st">".docx"</span>, <span class="st">".doc"</span>}
+
+<span class="kw">def</span> <span class="fn">_allowed</span>(filename):
+    <span class="kw">return</span> Path(filename).suffix.lower() <span class="kw">in</span> ALLOWED_EXT
+
+<span class="dec">@admin_bp.route</span>(<span class="st">"/"</span>)
+<span class="dec">@role_required</span>(<span class="st">"rag-admin"</span>)
+<span class="kw">def</span> <span class="fn">index</span>():
+    collections = <span class="fn">list_collections</span>(current_app.config[<span class="st">"CHROMA_PATH"</span>])
+    <span class="kw">return</span> <span class="fn">render_template</span>(<span class="st">"admin.html"</span>,
+                           user=session.<span class="fn">get</span>(<span class="st">"user"</span>),
+                           roles=session.<span class="fn">get</span>(<span class="st">"roles"</span>, []),
+                           collections=collections)
+
+<span class="dec">@admin_bp.route</span>(<span class="st">"/upload"</span>, methods=[<span class="st">"POST"</span>])
+<span class="dec">@role_required</span>(<span class="st">"rag-admin"</span>)
+<span class="kw">def</span> <span class="fn">upload</span>():
+    <span class="kw">if</span> <span class="st">"document"</span> <span class="kw">not in</span> request.files:
+        <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="st">"error"</span>: <span class="st">"No file part"</span>}), <span class="num">400</span>
+    f = request.files[<span class="st">"document"</span>]
+    <span class="kw">if not</span> f.filename <span class="kw">or not</span> <span class="fn">_allowed</span>(f.filename):
+        <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="st">"error"</span>: <span class="st">"PDF / DOCX only"</span>}), <span class="num">400</span>
+    filename  = <span class="fn">secure_filename</span>(f.filename)
+    save_path = os.path.<span class="fn">join</span>(current_app.config[<span class="st">"UPLOAD_FOLDER"</span>], filename)
+    f.<span class="fn">save</span>(save_path)
+    logger.<span class="fn">info</span>(<span class="st">"Uploaded: %s (%d bytes)"</span>, filename, os.path.<span class="fn">getsize</span>(save_path))
+    <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="st">"ok"</span>: <span class="kw">True</span>, <span class="st">"filename"</span>: filename})
+
+<span class="dec">@admin_bp.route</span>(<span class="st">"/process"</span>)
+<span class="dec">@role_required</span>(<span class="st">"rag-admin"</span>)
+<span class="kw">def</span> <span class="fn">process_stream</span>():
+    filename  = request.args.<span class="fn">get</span>(<span class="st">"filename"</span>, <span class="st">""</span>)
+    file_path = os.path.<span class="fn">join</span>(
+        current_app.config[<span class="st">"UPLOAD_FOLDER"</span>], <span class="fn">secure_filename</span>(filename))
+    <span class="kw">if not</span> os.path.<span class="fn">exists</span>(file_path):
+        <span class="kw">return</span> <span class="fn">Response</span>(<span class="st">"data: file not found\n\n"</span>,
+                        mimetype=<span class="st">"text/event-stream"</span>)
+    gen = <span class="fn">process_document_sse</span>(
+        file_path=file_path,
+        original_filename=filename,
+        chroma_path=current_app.config[<span class="st">"CHROMA_PATH"</span>],
+        embed_model=current_app.config[<span class="st">"EMBED_MODEL"</span>],
+        chunk_size=current_app.config[<span class="st">"CHUNK_SIZE"</span>],
+        overlap=current_app.config[<span class="st">"CHUNK_OVERLAP"</span>],
+    )
+    <span class="kw">return</span> <span class="fn">Response</span>(<span class="fn">stream_with_context</span>(gen),
+                    mimetype=<span class="st">"text/event-stream"</span>,
+                    headers={<span class="st">"Cache-Control"</span>: <span class="st">"no-cache"</span>,
+                             <span class="st">"X-Accel-Buffering"</span>: <span class="st">"no"</span>})
+
+<span class="dec">@admin_bp.route</span>(<span class="st">"/collections"</span>)
+<span class="dec">@login_required</span>
+<span class="kw">def</span> <span class="fn">collections</span>():
+    cols = <span class="fn">list_collections</span>(current_app.config[<span class="st">"CHROMA_PATH"</span>])
+    <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="st">"collections"</span>: cols})</div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout orange">
+        <p><strong>🔒 RBAC design:</strong> <code>@role_required("rag-admin")</code> wraps <code>@login_required</code> — so it first checks authentication, then checks roles. Any user who isn't authenticated gets redirected to login. Any authenticated user without <code>rag-admin</code> gets a 403 page. The collections endpoint intentionally uses only <code>@login_required</code> so <code>rag-user</code> accounts can see which documents are available for chat.</p>
+      </div>
+      <div class="callout blue mt-2">
+        <p><strong>🛡️ Why secure_filename() matters:</strong> Without it, an attacker could upload a file named <code>../../../etc/cron.d/malicious</code> and write outside the uploads directory. Werkzeug strips directory separators and dangerous characters entirely.</p>
+      </div>
+      <div class="callout green mt-2">
+        <p><strong>📡 SSE response headers explained:</strong><br>
+        <code>Cache-Control: no-cache</code> — tells the browser and any proxy not to buffer the stream.<br>
+        <code>X-Accel-Buffering: no</code> — tells nginx specifically not to buffer SSE — without this, nginx holds the entire stream and flushes it all at once when the request completes, breaking live progress.</p>
+      </div>
+      <div class="callout purple mt-2">
+        <p><strong>🔄 Why stream_with_context()?</strong> Flask tears down the request context after the route function returns. Since <code>process_document_sse()</code> is a generator that yields values lazily over several seconds, <code>stream_with_context()</code> keeps the Flask request context alive for the entire duration of the stream so <code>current_app.config</code> remains accessible inside the generator.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- auth.py -->
+<div class="route-card auth mb-3">
+  <h5>🔐 auth.py — Keycloak OIDC/PKCE Flow</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    Handles the complete OAuth2/OIDC authentication lifecycle. No auth decorator on these routes — they are the login routes themselves.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="mb-2">
+        <span class="ep get"><span class="ep-method">GET</span> /auth/login</span>
+        <span class="ep get"><span class="ep-method">GET</span> /auth/callback</span>
+        <span class="ep get"><span class="ep-method">GET</span> /auth/logout</span>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">GET /auth/login — login()</div>
+        <p>Calls <code>build_login_url()</code> which generates the PKCE pair, stores <code>_pkce_store[state] = {"verifier": verifier}</code>, and builds the full Keycloak authorisation URL with <code>response_type=code</code>, <code>code_challenge</code>, <code>code_challenge_method=S256</code>. Returns <code>redirect(url)</code> — the user's browser leaves Flask entirely and goes to Keycloak.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">GET /auth/callback — callback()</div>
+        <p>Keycloak redirects here after the user authenticates. Extracts <code>state</code> and <code>code</code> from query params. Looks up <code>_pkce_store.pop(state)</code> to get the verifier. Calls <code>exchange_code_for_tokens(code, verifier)</code> — a server-to-server POST to Keycloak's token endpoint. Decodes the ID Token JWT (base64url decode, no sig verify). Extracts username, email, and <code>realm_access.roles</code>. Stores in Flask session. Redirects to the originally requested URL (stored in <code>session["next_url"]</code>).</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">GET /auth/logout — logout()</div>
+        <p>Clears the Flask session entirely. Redirects to Keycloak's <code>/logout</code> endpoint with <code>id_token_hint</code> (so Keycloak can identify the SSO session) and <code>post_logout_redirect_uri</code> pointing back to the app homepage. Keycloak invalidates its session and redirects the browser back.</p>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout purple">
+        <p><strong>🔑 Why state = lookup key (stateless PKCE):</strong> The OAuth2 <code>state</code> parameter is echoed back verbatim by Keycloak on the callback URL. By using <code>state</code> as the key in <code>_pkce_store</code>, we need no cookie and no session to survive the Keycloak redirect. The state parameter itself carries the lookup key. This was the definitive fix for the persistent "OAuth state mismatch" bug that affected Mac/Chrome cookie handling.</p>
+      </div>
+      <div class="callout teal mt-2">
+        <p><strong>📋 Flask session after successful login:</strong><br>
+        <code>session["user"]</code> — sub, username, email, name<br>
+        <code>session["roles"]</code> — e.g. <code>["rag-user", "rag-admin"]</code><br>
+        <code>session["access_token"]</code> — Bearer token for API calls<br>
+        <code>session["id_token"]</code> — used in logout hint</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <div class="route-card auth mb-3">
+  <h5>🔐 auth.py — Keycloak OIDC/PKCE Flow</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    Handles the complete OAuth2/OIDC authentication lifecycle. No auth decorator on these routes — they are the login routes themselves.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="mb-2">
+        <span class="ep get"><span class="ep-method">GET</span> /auth/login</span>
+        <span class="ep get"><span class="ep-method">GET</span> /auth/callback</span>
+        <span class="ep get"><span class="ep-method">GET</span> /auth/logout</span>
+      </div>
+      <div class="code-block" style="white-space:pre;font-size:.72rem;"><span class="cm">"""app/routes/auth.py — Keycloak 26 OIDC/PKCE login, callback, logout"""</span>
+<span class="kw">import</span> logging, time
+<span class="kw">from</span> flask <span class="kw">import</span> Blueprint, redirect, render_template, request, session, url_for
+<span class="kw">from</span> app.services.auth_service <span class="kw">import</span> (
+    build_login_url, build_logout_url,
+    decode_id_token_claims, exchange_code_for_tokens,
+    get_user_roles, _pkce_store,
+)
+
+auth_bp = <span class="fn">Blueprint</span>(<span class="st">"auth"</span>, __name__, url_prefix=<span class="st">"/auth"</span>)
+logger  = logging.<span class="fn">getLogger</span>(<span class="st">"rag_explainer.auth"</span>)
+
+<span class="dec">@auth_bp.route</span>(<span class="st">"/login"</span>)
+<span class="kw">def</span> <span class="fn">login</span>():
+    logger.<span class="fn">info</span>(<span class="st">"AUTH | LOGIN INITIATED | ip=%s"</span>, request.remote_addr)
+    url = <span class="fn">build_login_url</span>()   <span class="cm"># generates PKCE pair + stores in _pkce_store</span>
+    <span class="kw">return</span> <span class="fn">redirect</span>(url)      <span class="cm"># browser leaves Flask → goes to Keycloak</span>
+
+<span class="dec">@auth_bp.route</span>(<span class="st">"/callback"</span>)
+<span class="kw">def</span> <span class="fn">callback</span>():
+    t_start = time.<span class="fn">perf_counter</span>()
+
+    error = request.args.<span class="fn">get</span>(<span class="st">"error"</span>)
+    <span class="kw">if</span> error:                   <span class="cm"># Keycloak returned an error</span>
+        <span class="kw">return</span> <span class="fn">render_template</span>(<span class="st">"error.html"</span>,
+               message=request.args.<span class="fn">get</span>(<span class="st">"error_description"</span>, error)), <span class="num">400</span>
+
+    state      = request.args.<span class="fn">get</span>(<span class="st">"state"</span>, <span class="st">""</span>)
+    pkce_entry = _pkce_store.<span class="fn">pop</span>(state, <span class="kw">None</span>)  <span class="cm"># state IS the lookup key</span>
+    <span class="kw">if not</span> pkce_entry:
+        <span class="kw">return</span> <span class="fn">render_template</span>(<span class="st">"error.html"</span>,
+               message=<span class="st">"Session expired — please log in again."</span>), <span class="num">400</span>
+
+    code = request.args.<span class="fn">get</span>(<span class="st">"code"</span>)
+    <span class="kw">if not</span> code:
+        <span class="kw">return</span> <span class="fn">render_template</span>(<span class="st">"error.html"</span>,
+               message=<span class="st">"Missing authorization code"</span>), <span class="num">400</span>
+
+    <span class="cm"># ── Token exchange (back-channel POST to Keycloak) ────────────────</span>
+    <span class="kw">try</span>:
+        t_kc   = time.<span class="fn">perf_counter</span>()
+        tokens = <span class="fn">exchange_code_for_tokens</span>(code, pkce_entry[<span class="st">"verifier"</span>])
+        kc_ms  = <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t_kc) * <span class="num">1000</span>)
+        logger.<span class="fn">info</span>(<span class="st">"AUTH | TOKEN EXCHANGE OK | duration_ms=%d"</span>, kc_ms)
+    <span class="kw">except</span> Exception <span class="kw">as</span> exc:
+        <span class="kw">return</span> <span class="fn">render_template</span>(<span class="st">"error.html"</span>,
+               message=<span class="fn">f</span><span class="st">"Token exchange failed: {exc}"</span>), <span class="num">500</span>
+
+    <span class="cm"># ── Decode ID Token JWT (base64url, no sig verify needed) ─────────</span>
+    id_token = tokens.<span class="fn">get</span>(<span class="st">"id_token"</span>, <span class="st">""</span>)
+    claims   = <span class="fn">decode_id_token_claims</span>(id_token)
+    roles    = <span class="fn">get_user_roles</span>(claims)      <span class="cm"># reads realm_access.roles</span>
+    username = claims.<span class="fn">get</span>(<span class="st">"preferred_username"</span>, <span class="st">"unknown"</span>)
+
+    logger.<span class="fn">info</span>(<span class="st">"AUTH | LOGIN SUCCESS | user=%s roles=%s duration_ms=%d"</span>,
+                username, roles,
+                <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t_start) * <span class="num">1000</span>))
+
+    <span class="cm"># ── Store in Flask session ────────────────────────────────────────</span>
+    session[<span class="st">"user"</span>] = {
+        <span class="st">"sub"</span>:      claims.<span class="fn">get</span>(<span class="st">"sub"</span>, <span class="st">""</span>),
+        <span class="st">"username"</span>: username,
+        <span class="st">"email"</span>:    claims.<span class="fn">get</span>(<span class="st">"email"</span>, <span class="st">""</span>),
+        <span class="st">"name"</span>:     claims.<span class="fn">get</span>(<span class="st">"name"</span>, username),
+    }
+    session[<span class="st">"roles"</span>]        = roles
+    session[<span class="st">"access_token"</span>] = tokens.<span class="fn">get</span>(<span class="st">"access_token"</span>, <span class="st">""</span>)
+    session[<span class="st">"id_token"</span>]     = id_token
+
+    next_url = session.<span class="fn">pop</span>(<span class="st">"next_url"</span>, <span class="kw">None</span>)
+    <span class="kw">return</span> <span class="fn">redirect</span>(next_url <span class="kw">or</span> <span class="fn">url_for</span>(<span class="st">"home.index"</span>))
+
+<span class="dec">@auth_bp.route</span>(<span class="st">"/logout"</span>)
+<span class="kw">def</span> <span class="fn">logout</span>():
+    logout_url = <span class="fn">build_logout_url</span>()  <span class="cm"># includes id_token_hint</span>
+    session.<span class="fn">clear</span>()                  <span class="cm"># wipe Flask session first</span>
+    <span class="kw">return</span> <span class="fn">redirect</span>(logout_url)       <span class="cm"># Keycloak invalidates SSO session</span></div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout purple">
+        <p><strong>🔑 Why state = PKCE lookup key:</strong>
+        The OAuth2 <code>state</code> parameter is echoed back verbatim by Keycloak in the callback URL. Using <code>state</code> as the key in <code>_pkce_store</code> means no cookie and no session needs to survive the Keycloak redirect — the state parameter carries the lookup key itself. This was the definitive fix for the "OAuth state mismatch" bug on Mac/Chrome.</p>
+      </div>
+      <div class="callout blue mt-2">
+        <p><strong>📋 What lands in Flask session after login:</strong><br>
+        <code>session["user"]</code> — sub, username, email, name<br>
+        <code>session["roles"]</code> — e.g. <code>["rag-user", "rag-admin"]</code><br>
+        <code>session["access_token"]</code> — Bearer token for API calls<br>
+        <code>session["id_token"]</code> — passed as hint to Keycloak logout</p>
+      </div>
+      <div class="callout orange mt-2">
+        <p><strong>⏱️ Why time.perf_counter()?</strong>
+        <code>time.perf_counter()</code> is a high-resolution monotonic clock — unaffected by system clock adjustments. Used to measure the Keycloak token exchange round-trip (<code>kc_ms</code>) and the total callback duration from the moment the browser hits <code>/auth/callback</code> to the session being written. These appear in the structured log as <code>duration_ms</code>.</p>
+      </div>
+      <div class="callout teal mt-2">
+        <p><strong>↩️ next_url redirect pattern:</strong>
+        When <code>@login_required</code> intercepts an unauthenticated request, it saves <code>request.url</code> into <code>session["next_url"]</code> before redirecting to login. After the callback completes successfully, <code>session.pop("next_url")</code> retrieves it and redirects the user back to exactly where they were trying to go — not just the home page.</p>
+      </div>
+      <div class="callout green mt-2">
+        <p><strong>🔓 logout() order matters:</strong>
+        <code>build_logout_url()</code> is called <em>before</em> <code>session.clear()</code> because it reads <code>session["id_token"]</code> to build the <code>id_token_hint</code> parameter. Clearing the session first would lose the token hint, causing Keycloak to not recognise which SSO session to invalidate.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- chat.py -->
+<div class="route-card chat mb-3">
+  <h5>💬 chat.py — RAG Query &amp; LLM Streaming</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    The core RAG endpoint. Any authenticated user (both roles) can access it via <code>@login_required</code>.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="mb-2">
+        <span class="ep get"><span class="ep-method">GET</span> /chat/</span>
+        <span class="ep sse"><span class="ep-method">SSE</span> /chat/query (POST)</span>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">GET /chat/ — index()</div>
+        <p>Renders the chat interface. Calls <code>list_collections()</code> to populate the sidebar selector. Passes <code>is_admin = "rag-admin" in roles</code> so the template shows the correct role badge and any admin-only UI elements.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">POST /chat/query — query() [SSE Generator]</div>
+        <p>Accepts <code>{"question": "...", "collection": "..."}</code> JSON. Captures <code>chroma_path</code> and <code>embed_model</code> from <code>current_app.config</code> into local variables <em>before</em> the generator starts — Flask request context is not available inside the generator after the first <code>yield</code>. The inner <code>generate()</code> function yields SSE events: <code>status</code> (retrieving…), <code>answer</code> (one per Claude token), <code>context</code> (retrieved chunks JSON), <code>done</code> or <code>error</code>. Returns <code>Response(stream_with_context(generate()), mimetype="text/event-stream")</code>.</p>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout green">
+        <p><strong>🔄 Why a generator function?</strong> Python generators produce values lazily with <code>yield</code>. Flask's <code>stream_with_context()</code> wraps the generator so each yielded string is immediately flushed to the browser as an SSE event — no waiting for the full response. This is what makes the chat bubble appear to "type" token by token in real time.</p>
+      </div>
+      <div class="callout orange mt-2">
+        <p><strong>📡 SSE event types produced:</strong><br>
+        <code>status</code> — "Retrieving…" / "Found N passages"<br>
+        <code>answer</code> — one token at a time from Claude<br>
+        <code>context</code> — JSON array of source chunks<br>
+        <code>error</code> — error message string<br>
+        <code>done</code> — signals stream end to browser JS</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <div class="route-card chat mb-3">
+  <h5>💬 chat.py — RAG Query &amp; LLM Streaming</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    The core RAG endpoint. Any authenticated user (both roles) can access it via <code>@login_required</code>.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="mb-2">
+        <span class="ep get"><span class="ep-method">GET</span> /chat/</span>
+        <span class="ep sse"><span class="ep-method">SSE</span> /chat/query (POST)</span>
+      </div>
+      <div class="code-block" style="white-space:pre;font-size:.72rem;"><span class="cm">"""app/routes/chat.py — RAG query + Anthropic SSE streaming"""</span>
+<span class="kw">import</span> json, logging, os, time
+<span class="kw">from</span> flask <span class="kw">import</span> (Blueprint, current_app, render_template,
+    request, Response, session, stream_with_context)
+<span class="kw">from</span> app.services.auth_service <span class="kw">import</span> login_required
+<span class="kw">from</span> app.services.rag_service  <span class="kw">import</span> list_collections, retrieve_context
+
+chat_bp = <span class="fn">Blueprint</span>(<span class="st">"chat"</span>, __name__, url_prefix=<span class="st">"/chat"</span>)
+logger  = logging.<span class="fn">getLogger</span>(<span class="st">"rag_explainer.chat"</span>)
+
+<span class="dec">@chat_bp.route</span>(<span class="st">"/"</span>)
+<span class="dec">@login_required</span>
+<span class="kw">def</span> <span class="fn">index</span>():
+    collections = <span class="fn">list_collections</span>(current_app.config[<span class="st">"CHROMA_PATH"</span>])
+    roles = session.<span class="fn">get</span>(<span class="st">"roles"</span>, [])
+    <span class="kw">return</span> <span class="fn">render_template</span>(<span class="st">"chat.html"</span>,
+                           user=session.<span class="fn">get</span>(<span class="st">"user"</span>),
+                           roles=roles,
+                           collections=collections,
+                           is_admin=<span class="st">"rag-admin"</span> <span class="kw">in</span> roles)
+
+<span class="dec">@chat_bp.route</span>(<span class="st">"/query"</span>, methods=[<span class="st">"POST"</span>])
+<span class="dec">@login_required</span>
+<span class="kw">def</span> <span class="fn">query</span>():
+    body       = request.<span class="fn">get_json</span>(force=<span class="kw">True</span>, silent=<span class="kw">True</span>) <span class="kw">or</span> {}
+    question   = (body.<span class="fn">get</span>(<span class="st">"question"</span>) <span class="kw">or</span> <span class="st">""</span>).<span class="fn">strip</span>()
+    collection = body.<span class="fn">get</span>(<span class="st">"collection"</span>) <span class="kw">or</span> <span class="kw">None</span>
+    user       = session.<span class="fn">get</span>(<span class="st">"user"</span>, {}).<span class="fn">get</span>(<span class="st">"username"</span>, <span class="st">"unknown"</span>)
+
+    <span class="cm"># ⚠️ Capture config BEFORE generator — Flask context unavailable after yield</span>
+    chroma_path = current_app.config[<span class="st">"CHROMA_PATH"</span>]
+    embed_model = current_app.config[<span class="st">"EMBED_MODEL"</span>]
+
+    <span class="kw">def</span> <span class="fn">generate</span>():
+        t_total = time.<span class="fn">perf_counter</span>()
+        <span class="kw">try</span>:
+            <span class="cm"># ── Step 1: Retrieve context from ChromaDB ────────────────</span>
+            <span class="kw">yield</span> <span class="st">"event: status\ndata: 🔍 Retrieving relevant context…\n\n"</span>
+            chunks = <span class="fn">retrieve_context</span>(
+                query=question, chroma_path=chroma_path,
+                embed_model=embed_model, collection_name=collection, top_k=<span class="num">5</span>)
+
+            <span class="kw">if not</span> chunks:
+                <span class="kw">yield</span> <span class="st">"event: status\ndata: ⚠️ No indexed documents found.\n\n"</span>
+                <span class="kw">yield</span> <span class="st">"event: done\ndata: \n\n"</span>
+                <span class="kw">return</span>
+
+            <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: status\ndata: 📚 Found {len(chunks)} passages. Generating…\n\n"</span>
+
+            <span class="cm"># ── Step 2: Build prompt ──────────────────────────────────</span>
+            context = <span class="st">"\n\n---\n\n"</span>.<span class="fn">join</span>(chunks)
+            system_prompt = (
+                <span class="st">"Answer using ONLY the provided context. "</span>
+                <span class="st">"Be concise and cite which part supports your answer."</span>)
+            user_message = (
+                <span class="fn">f</span><span class="st">"Context documents:\n\n{context}\n\n"</span>
+                <span class="fn">f</span><span class="st">"---\n\nQuestion: {question}\n\nAnswer:"</span>)
+
+            <span class="cm"># ── Step 3: Call Anthropic with streaming ─────────────────</span>
+            <span class="kw">import</span> anthropic
+            client = anthropic.<span class="fn">Anthropic</span>(api_key=os.<span class="fn">getenv</span>(<span class="st">"ANTHROPIC_API_KEY"</span>))
+            t_llm = time.<span class="fn">perf_counter</span>()
+            full_answer = <span class="st">""</span>
+
+            <span class="kw">with</span> client.messages.<span class="fn">stream</span>(
+                model=<span class="st">"claude-sonnet-4-5"</span>, max_tokens=<span class="num">1024</span>,
+                system=system_prompt,
+                messages=[{<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: user_message}],
+            ) <span class="kw">as</span> stream:
+                <span class="kw">for</span> text <span class="kw">in</span> stream.text_stream:   <span class="cm"># one token at a time</span>
+                    full_answer += text
+                    safe = text.<span class="fn">replace</span>(<span class="st">"\n"</span>, <span class="st">"\\n"</span>)
+                    <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: answer\ndata: {safe}\n\n"</span>
+
+            llm_ms   = <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t_llm)   * <span class="num">1000</span>)
+            total_ms = <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t_total) * <span class="num">1000</span>)
+            logger.<span class="fn">info</span>(<span class="st">"CHAT | LLM CALL DONE | user=%s answer_words=%d "</span>
+                        <span class="st">"llm_ms=%d total_ms=%d"</span>,
+                        user, <span class="fn">len</span>(full_answer.<span class="fn">split</span>()), llm_ms, total_ms)
+
+            <span class="cm"># ── Step 4: Send retrieved chunks to browser ──────────────</span>
+            <span class="kw">yield</span> <span class="st">"event: context\ndata: "</span> + json.<span class="fn">dumps</span>(chunks) + <span class="st">"\n\n"</span>
+            <span class="kw">yield</span> <span class="st">"event: done\ndata: \n\n"</span>
+
+        <span class="kw">except</span> Exception <span class="kw">as</span> exc:
+            logger.<span class="fn">exception</span>(<span class="st">"CHAT | QUERY ERROR | user=%s error=%s"</span>, user, exc)
+            <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: error\ndata: ❌ {exc}\n\n"</span>
+
+    <span class="kw">return</span> <span class="fn">Response</span>(
+        <span class="fn">stream_with_context</span>(<span class="fn">generate</span>()),
+        mimetype=<span class="st">"text/event-stream"</span>,
+        headers={<span class="st">"Cache-Control"</span>: <span class="st">"no-cache"</span>, <span class="st">"X-Accel-Buffering"</span>: <span class="st">"no"</span>})</div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout green">
+        <p><strong>🔄 Why a generator + stream_with_context()?</strong>
+        Python generators produce values lazily with <code>yield</code> — no waiting for the full response. <code>stream_with_context()</code> keeps the Flask request context alive for the entire duration so <code>current_app</code> and <code>session</code> remain accessible inside the generator throughout the multi-second LLM call.</p>
+      </div>
+      <div class="callout orange mt-2">
+        <p><strong>⚠️ Capture config BEFORE the generator:</strong>
+        Flask tears down the request context after the route function returns — which happens before the generator has finished yielding. Any <code>current_app.config[...]</code> call <em>inside</em> <code>generate()</code> would raise a RuntimeError. The fix: capture <code>chroma_path</code> and <code>embed_model</code> into local variables in <code>query()</code> before the inner function is defined.</p>
+      </div>
+      <div class="callout blue mt-2">
+        <p><strong>📡 SSE event sequence:</strong><br>
+        <code>status</code> — "Retrieving…" / "Found N passages…"<br>
+        <code>answer</code> — one per Claude token (real-time typing effect)<br>
+        <code>context</code> — JSON array of the retrieved source chunks<br>
+        <code>done</code> — signals stream completion to the browser JS<br>
+        <code>error</code> — error string if anything throws</p>
+      </div>
+      <div class="callout purple mt-2">
+        <p><strong>🔤 Why replace("\n", "\\n") on each token?</strong>
+        SSE protocol uses a bare newline (<code>\n</code>) as a field separator and a blank line (<code>\n\n</code>) as an event terminator. If Claude's answer contains a literal newline character inside a single <code>data:</code> field, the browser's EventSource parser would split it into two separate events and lose the second half. Escaping to <code>\\n</code> keeps it as one safe data payload.</p>
+      </div>
+      <div class="callout teal mt-2">
+        <p><strong>📐 Why top_k=5?</strong>
+        Sending 5 chunks typically produces 10,000–15,000 characters of context — well within Claude's 200k token window but enough to cover the most relevant passages. Fewer chunks risks missing the answer; more chunks inflates prompt cost and can dilute the most relevant content with loosely related passages.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Section 5: Services ───────────────────────────────────────────────── -->
+<h2 class="section-heading mb-1">5. Services — <span>Business Logic</span></h2>
+<hr class="rag-divider" />
+
+<!-- auth_service.py -->
+<div class="route-card svc mb-3">
+  <h5>🔑 auth_service.py — PKCE, Token Handling &amp; RBAC Decorators</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">No HTTP routes — purely callable functions and decorators used by the route layer. No Flask route imports needed here.</p>
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <p class="fw-700 mb-2" style="font-size:.85rem;color:var(--rag-text);">PKCE &amp; Token functions:</p>
+      <div class="fn-card">
+        <div class="fn-name">_generate_pkce_pair() → (verifier, challenge)</div>
+        <p>Generates a cryptographically random 64-char <code>code_verifier</code> using <code>secrets.token_urlsafe(64)</code>. SHA-256 hashes it with <code>hashlib.sha256(verifier.encode()).digest()</code>, then base64url-encodes (no padding) to produce the <code>code_challenge</code>. Challenge is safe to send in URLs; verifier never leaves the server.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">build_login_url() → str</div>
+        <p>Calls <code>_generate_pkce_pair()</code>, generates a random <code>state</code> token, stores <code>_pkce_store[state] = {"verifier": verifier}</code>, builds the Keycloak authorisation URL with all OAuth2/PKCE parameters. The state doubles as the PKCE store lookup key — no session cookie needed.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">exchange_code_for_tokens(code, verifier) → dict</div>
+        <p>Makes a back-channel <code>POST</code> to Keycloak's token endpoint with <code>grant_type=authorization_code</code>, <code>code</code>, <code>redirect_uri</code>, <code>client_id</code>, and <code>code_verifier</code>. Keycloak re-hashes the verifier and compares to the stored challenge. On match, returns tokens JSON.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">decode_id_token_claims(id_token) → dict</div>
+        <p>Splits the JWT on <code>.</code>, takes the middle section (payload), adds base64 padding, decodes with <code>base64.urlsafe_b64decode()</code>, parses JSON. No signature verification — safe because we received the token directly from Keycloak's token endpoint over HTTPS, not from an untrusted source.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">get_user_roles(claims) → list</div>
+        <p>Returns <code>claims.get("realm_access", {}).get("roles", [])</code>. Only works if the <strong>User Realm Role Mapper</strong> is configured on the Keycloak client's dedicated scope — this was the missing configuration that caused empty roles throughout the debugging session.</p>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <p class="fw-700 mb-2" style="font-size:.85rem;color:var(--rag-text);">RBAC Decorators:</p>
+      <div class="fn-card">
+        <div class="fn-name">@login_required</div>
+        <p>Implemented with <code>functools.wraps</code> to preserve the wrapped function's metadata. Checks <code>session.get("user")</code> — if absent, saves <code>request.url</code> into <code>session["next_url"]</code> and redirects to <code>/auth/login</code>. After successful login, Keycloak and Flask redirect back to the originally requested URL. Applied to all non-auth routes.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">@role_required("rag-admin")</div>
+        <p>A decorator <em>factory</em> — calling <code>role_required("rag-admin")</code> returns a decorator. The returned decorator stacks <code>@login_required</code> first (authentication), then checks <code>session.get("roles", [])</code> for the required role (authorisation). On failure renders <code>403.html</code> with HTTP 403 status. The admin blueprint uses this; chat uses only <code>@login_required</code>.</p>
+      </div>
+      <div class="callout purple mt-2">
+        <p><strong>🏗️ Why decorators for auth?</strong> Decorators keep route functions clean — business logic is separated from security checks. Adding auth to a new route is one line. Without decorators, every route would manually check the session and handle redirects — duplicating ~10 lines per route and creating inconsistency.</p>
+      </div>
+      <div class="callout red mt-2">
+        <p><strong>⚠️ Production note — _pkce_store:</strong> This module-level dict lives in process memory only. Works with <code>use_reloader=False</code> (single process). In multi-worker gunicorn, each worker has its own dict — a login on worker-1 stores the state, callback hits worker-2 where the dict is empty → state mismatch. Production fix: replace with Redis using <code>redis.setex(f"pkce:{state}", 300, verifier)</code>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="route-card chat mb-3">
+  <h5>💬 chat.py — RAG Query &amp; LLM Streaming</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    The core RAG endpoint. Any authenticated user (both roles) can access it via <code>@login_required</code>.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="mb-2">
+        <span class="ep get"><span class="ep-method">GET</span> /chat/</span>
+        <span class="ep sse"><span class="ep-method">SSE</span> /chat/query (POST)</span>
+      </div>
+      <div class="code-block" style="white-space:pre;font-size:.72rem;"><span class="cm">"""app/routes/chat.py — RAG query + Anthropic SSE streaming"""</span>
+<span class="kw">import</span> json, logging, os, time
+<span class="kw">from</span> flask <span class="kw">import</span> (Blueprint, current_app, render_template,
+    request, Response, session, stream_with_context)
+<span class="kw">from</span> app.services.auth_service <span class="kw">import</span> login_required
+<span class="kw">from</span> app.services.rag_service  <span class="kw">import</span> list_collections, retrieve_context
+
+chat_bp = <span class="fn">Blueprint</span>(<span class="st">"chat"</span>, __name__, url_prefix=<span class="st">"/chat"</span>)
+logger  = logging.<span class="fn">getLogger</span>(<span class="st">"rag_explainer.chat"</span>)
+
+<span class="dec">@chat_bp.route</span>(<span class="st">"/"</span>)
+<span class="dec">@login_required</span>
+<span class="kw">def</span> <span class="fn">index</span>():
+    collections = <span class="fn">list_collections</span>(current_app.config[<span class="st">"CHROMA_PATH"</span>])
+    roles = session.<span class="fn">get</span>(<span class="st">"roles"</span>, [])
+    <span class="kw">return</span> <span class="fn">render_template</span>(<span class="st">"chat.html"</span>,
+                           user=session.<span class="fn">get</span>(<span class="st">"user"</span>),
+                           roles=roles,
+                           collections=collections,
+                           is_admin=<span class="st">"rag-admin"</span> <span class="kw">in</span> roles)
+
+<span class="dec">@chat_bp.route</span>(<span class="st">"/query"</span>, methods=[<span class="st">"POST"</span>])
+<span class="dec">@login_required</span>
+<span class="kw">def</span> <span class="fn">query</span>():
+    body       = request.<span class="fn">get_json</span>(force=<span class="kw">True</span>, silent=<span class="kw">True</span>) <span class="kw">or</span> {}
+    question   = (body.<span class="fn">get</span>(<span class="st">"question"</span>) <span class="kw">or</span> <span class="st">""</span>).<span class="fn">strip</span>()
+    collection = body.<span class="fn">get</span>(<span class="st">"collection"</span>) <span class="kw">or</span> <span class="kw">None</span>
+    user       = session.<span class="fn">get</span>(<span class="st">"user"</span>, {}).<span class="fn">get</span>(<span class="st">"username"</span>, <span class="st">"unknown"</span>)
+
+    <span class="cm"># ⚠️ Capture config BEFORE generator — Flask context unavailable after yield</span>
+    chroma_path = current_app.config[<span class="st">"CHROMA_PATH"</span>]
+    embed_model = current_app.config[<span class="st">"EMBED_MODEL"</span>]
+
+    <span class="kw">def</span> <span class="fn">generate</span>():
+        t_total = time.<span class="fn">perf_counter</span>()
+        <span class="kw">try</span>:
+            <span class="cm"># ── Step 1: Retrieve context from ChromaDB ────────────────</span>
+            <span class="kw">yield</span> <span class="st">"event: status\ndata: 🔍 Retrieving relevant context…\n\n"</span>
+            chunks = <span class="fn">retrieve_context</span>(
+                query=question, chroma_path=chroma_path,
+                embed_model=embed_model, collection_name=collection, top_k=<span class="num">5</span>)
+
+            <span class="kw">if not</span> chunks:
+                <span class="kw">yield</span> <span class="st">"event: status\ndata: ⚠️ No indexed documents found.\n\n"</span>
+                <span class="kw">yield</span> <span class="st">"event: done\ndata: \n\n"</span>
+                <span class="kw">return</span>
+
+            <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: status\ndata: 📚 Found {len(chunks)} passages. Generating…\n\n"</span>
+
+            <span class="cm"># ── Step 2: Build prompt ──────────────────────────────────</span>
+            context = <span class="st">"\n\n---\n\n"</span>.<span class="fn">join</span>(chunks)
+            system_prompt = (
+                <span class="st">"Answer using ONLY the provided context. "</span>
+                <span class="st">"Be concise and cite which part supports your answer."</span>)
+            user_message = (
+                <span class="fn">f</span><span class="st">"Context documents:\n\n{context}\n\n"</span>
+                <span class="fn">f</span><span class="st">"---\n\nQuestion: {question}\n\nAnswer:"</span>)
+
+            <span class="cm"># ── Step 3: Call Anthropic with streaming ─────────────────</span>
+            <span class="kw">import</span> anthropic
+            client = anthropic.<span class="fn">Anthropic</span>(api_key=os.<span class="fn">getenv</span>(<span class="st">"ANTHROPIC_API_KEY"</span>))
+            t_llm = time.<span class="fn">perf_counter</span>()
+            full_answer = <span class="st">""</span>
+
+            <span class="kw">with</span> client.messages.<span class="fn">stream</span>(
+                model=<span class="st">"claude-sonnet-4-5"</span>, max_tokens=<span class="num">1024</span>,
+                system=system_prompt,
+                messages=[{<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: user_message}],
+            ) <span class="kw">as</span> stream:
+                <span class="kw">for</span> text <span class="kw">in</span> stream.text_stream:   <span class="cm"># one token at a time</span>
+                    full_answer += text
+                    safe = text.<span class="fn">replace</span>(<span class="st">"\n"</span>, <span class="st">"\\n"</span>)
+                    <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: answer\ndata: {safe}\n\n"</span>
+
+            llm_ms   = <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t_llm)   * <span class="num">1000</span>)
+            total_ms = <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t_total) * <span class="num">1000</span>)
+            logger.<span class="fn">info</span>(<span class="st">"CHAT | LLM CALL DONE | user=%s answer_words=%d "</span>
+                        <span class="st">"llm_ms=%d total_ms=%d"</span>,
+                        user, <span class="fn">len</span>(full_answer.<span class="fn">split</span>()), llm_ms, total_ms)
+
+            <span class="cm"># ── Step 4: Send retrieved chunks to browser ──────────────</span>
+            <span class="kw">yield</span> <span class="st">"event: context\ndata: "</span> + json.<span class="fn">dumps</span>(chunks) + <span class="st">"\n\n"</span>
+            <span class="kw">yield</span> <span class="st">"event: done\ndata: \n\n"</span>
+
+        <span class="kw">except</span> Exception <span class="kw">as</span> exc:
+            logger.<span class="fn">exception</span>(<span class="st">"CHAT | QUERY ERROR | user=%s error=%s"</span>, user, exc)
+            <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: error\ndata: ❌ {exc}\n\n"</span>
+
+    <span class="kw">return</span> <span class="fn">Response</span>(
+        <span class="fn">stream_with_context</span>(<span class="fn">generate</span>()),
+        mimetype=<span class="st">"text/event-stream"</span>,
+        headers={<span class="st">"Cache-Control"</span>: <span class="st">"no-cache"</span>, <span class="st">"X-Accel-Buffering"</span>: <span class="st">"no"</span>})</div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout green">
+        <p><strong>🔄 Why a generator + stream_with_context()?</strong>
+        Python generators produce values lazily with <code>yield</code> — no waiting for the full response. <code>stream_with_context()</code> keeps the Flask request context alive for the entire duration so <code>current_app</code> and <code>session</code> remain accessible inside the generator throughout the multi-second LLM call.</p>
+      </div>
+      <div class="callout orange mt-2">
+        <p><strong>⚠️ Capture config BEFORE the generator:</strong>
+        Flask tears down the request context after the route function returns — which happens before the generator has finished yielding. Any <code>current_app.config[...]</code> call <em>inside</em> <code>generate()</code> would raise a RuntimeError. The fix: capture <code>chroma_path</code> and <code>embed_model</code> into local variables in <code>query()</code> before the inner function is defined.</p>
+      </div>
+      <div class="callout blue mt-2">
+        <p><strong>📡 SSE event sequence:</strong><br>
+        <code>status</code> — "Retrieving…" / "Found N passages…"<br>
+        <code>answer</code> — one per Claude token (real-time typing effect)<br>
+        <code>context</code> — JSON array of the retrieved source chunks<br>
+        <code>done</code> — signals stream completion to the browser JS<br>
+        <code>error</code> — error string if anything throws</p>
+      </div>
+      <div class="callout purple mt-2">
+        <p><strong>🔤 Why replace("\n", "\\n") on each token?</strong>
+        SSE protocol uses a bare newline (<code>\n</code>) as a field separator and a blank line (<code>\n\n</code>) as an event terminator. If Claude's answer contains a literal newline character inside a single <code>data:</code> field, the browser's EventSource parser would split it into two separate events and lose the second half. Escaping to <code>\\n</code> keeps it as one safe data payload.</p>
+      </div>
+      <div class="callout teal mt-2">
+        <p><strong>📐 Why top_k=5?</strong>
+        Sending 5 chunks typically produces 10,000–15,000 characters of context — well within Claude's 200k token window but enough to cover the most relevant passages. Fewer chunks risks missing the answer; more chunks inflates prompt cost and can dilute the most relevant content with loosely related passages.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <div class="route-card svc mb-3">
+  <h5>📋 logging_config.py — Structured Rotating Log Configuration</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    Called once at startup in <code>run.py</code> before <code>create_app()</code> — ensures every log line from Flask initialisation onwards is captured.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="code-block" style="white-space:pre;font-size:.72rem;"><span class="cm">"""app/services/logging_config.py
+Console handler : INFO+  (readable, timestamped)
+File handler    : DEBUG+ rotating 5MB × 5 files → logs/rag_explainer.log
+"""</span>
+<span class="kw">import</span> logging, logging.handlers, os
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+
+<span class="kw">def</span> <span class="fn">configure_logging</span>(log_dir: str = <span class="st">"logs"</span>):
+    Path(log_dir).<span class="fn">mkdir</span>(exist_ok=<span class="kw">True</span>)          <span class="cm"># create logs/ if absent</span>
+    log_file = os.path.<span class="fn">join</span>(log_dir, <span class="st">"rag_explainer.log"</span>)
+
+    root = logging.<span class="fn">getLogger</span>()
+    root.<span class="fn">setLevel</span>(logging.DEBUG)               <span class="cm"># root captures everything</span>
+
+    <span class="cm"># ── Console handler — INFO and above ─────────────────────────────</span>
+    console = logging.<span class="fn">StreamHandler</span>()
+    console.<span class="fn">setLevel</span>(logging.INFO)
+    console.<span class="fn">setFormatter</span>(logging.<span class="fn">Formatter</span>(
+        <span class="st">"%(asctime)s  %(levelname)-8s  %(name)-35s  %(message)s"</span>,
+        datefmt=<span class="st">"%H:%M:%S"</span>
+    ))
+
+    <span class="cm"># ── File handler — DEBUG and above, rotating 5MB × 5 files ──────</span>
+    file_handler = logging.handlers.<span class="fn">RotatingFileHandler</span>(
+        log_file, maxBytes=<span class="num">5</span> * <span class="num">1024</span> * <span class="num">1024</span>,   <span class="cm"># 5 MB per file</span>
+        backupCount=<span class="num">5</span>, encoding=<span class="st">"utf-8"</span>
+    )
+    file_handler.<span class="fn">setLevel</span>(logging.DEBUG)
+    file_handler.<span class="fn">setFormatter</span>(logging.<span class="fn">Formatter</span>(
+        <span class="st">"%(asctime)s  %(levelname)-8s  %(name)-35s  "</span>
+        <span class="st">"[%(filename)s:%(lineno)d]  %(message)s"</span>,
+        datefmt=<span class="st">"%Y-%m-%d %H:%M:%S"</span>
+    ))
+
+    <span class="cm"># ── Avoid duplicate handlers on hot-reload calls ─────────────────</span>
+    <span class="kw">if not</span> root.handlers:
+        root.<span class="fn">addHandler</span>(console)
+        root.<span class="fn">addHandler</span>(file_handler)
+    <span class="kw">else</span>:
+        root.handlers.<span class="fn">clear</span>()                  <span class="cm"># wipe stale handlers first</span>
+        root.<span class="fn">addHandler</span>(console)
+        root.<span class="fn">addHandler</span>(file_handler)
+
+    <span class="cm"># ── Silence noisy third-party loggers ────────────────────────────</span>
+    <span class="kw">for</span> name <span class="kw">in</span> [<span class="st">"sentence_transformers"</span>, <span class="st">"chromadb"</span>,
+                  <span class="st">"httpx"</span>, <span class="st">"httpcore"</span>, <span class="st">"urllib3"</span>, <span class="st">"werkzeug"</span>]:
+        logging.<span class="fn">getLogger</span>(name).<span class="fn">setLevel</span>(logging.WARNING)
+
+    logging.<span class="fn">getLogger</span>(<span class="st">"rag_explainer"</span>).<span class="fn">info</span>(
+        <span class="st">"Logging initialised — console: INFO+  file: DEBUG+  path: %s"</span>,
+        log_file
+    )</div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout blue">
+        <p><strong>📐 Two handlers, two purposes:</strong>
+        The <strong>console handler</strong> (INFO+) gives a clean, readable live view during development — only meaningful events appear. The <strong>file handler</strong> (DEBUG+) captures everything including Anthropic HTTP request details, ChromaDB query timings, and PKCE store operations — the full audit trail needed for debugging. Same logger, two outputs, two verbosity levels.</p>
+      </div>
+      <div class="callout green mt-2">
+        <p><strong>🔄 RotatingFileHandler — why rotation matters:</strong>
+        <code>maxBytes=5MB</code> and <code>backupCount=5</code> means the logger keeps at most 6 files: <code>rag_explainer.log</code> (current) plus <code>rag_explainer.log.1</code> through <code>.5</code> (archives). Total max disk usage: 30MB. Without rotation, a long-running app would write a single file that grows unbounded until it fills the disk.</p>
+      </div>
+      <div class="callout orange mt-2">
+        <p><strong>📏 Format field widths explained:</strong><br>
+        <code>%(levelname)-8s</code> — left-aligned in 8 chars so <code>DEBUG</code>, <code>INFO</code>, <code>WARNING</code> all column-align<br>
+        <code>%(name)-35s</code> — left-aligned in 35 chars so logger names like <code>rag_explainer.auth</code> and <code>rag_explainer.chat</code> form a readable column<br>
+        <code>[%(filename)s:%(lineno)d]</code> — file + line number in file log only, for pinpointing exactly which line emitted each log entry</p>
+      </div>
+      <div class="callout purple mt-2">
+        <p><strong>🔇 Why silence third-party loggers?</strong>
+        Without silencing, <code>sentence_transformers</code> logs model download progress, <code>chromadb</code> logs every ANN index operation, <code>httpx</code> logs every HTTP header sent to Anthropic (including the full prompt text), and <code>werkzeug</code> logs every HTTP request. Together they produce hundreds of lines per query, burying the structured <code>rag_explainer.*</code> log entries. Setting them to WARNING means only errors from these libraries appear.</p>
+      </div>
+      <div class="callout teal mt-2">
+        <p><strong>🛡️ Duplicate handler guard:</strong>
+        If <code>configure_logging()</code> is ever called twice (e.g. during testing or if the module is reimported), the <code>if not root.handlers</code> check prevents doubling up. Without it, every log message would print twice to the console and write twice to the file. The <code>else</code> branch clears and rebuilds — ensuring a clean, single set of handlers regardless of call count.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- rag_service.py -->
+<div class="route-card svc mb-3">
+  <h5>🧠 rag_service.py — Parse → Chunk → Embed → Store → Retrieve</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">The complete RAG pipeline. No Flask imports — pure Python callable from any route or test harness.</p>
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <p class="fw-700 mb-2" style="font-size:.85rem;color:var(--rag-text);">Ingestion pipeline:</p>
+      <div class="fn-card">
+        <div class="fn-name">parse_pdf(file_path) / parse_docx(file_path)</div>
+        <p>PyPDF2 iterates over each PDF page via <code>reader.pages</code>, calling <code>page.extract_text()</code>. python-docx iterates over <code>doc.paragraphs</code> filtering empty ones. Both return a single plain-text string passed to the chunker.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">chunk_text(text, chunk_size=500, overlap=80)</div>
+        <p>Sentence-aware sliding window: splits text into sentences using <code>re.split(r'(?&lt;=[.!?])\s+')</code>, then groups sentences into ~500-word chunks. When a chunk would exceed <code>chunk_size</code>, the last 80 words become the start of the next chunk. This overlap prevents a key sentence spanning a chunk boundary from being lost.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">process_document_sse() → generator</div>
+        <p>Orchestrates all 5 steps, yielding SSE-formatted strings: <code>f"event: progress\ndata: {msg}\n\n"</code>. Lazy-loads SentenceTransformer on first call (~4 second cold start). Batch-encodes chunks (batch_size=32) for efficiency. Creates or recreates the ChromaDB collection — making re-uploads idempotent. Logs detailed timing for each step.</p>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <p class="fw-700 mb-2" style="font-size:.85rem;color:var(--rag-text);">Query pipeline:</p>
+      <div class="fn-card">
+        <div class="fn-name">retrieve_context(query, ..., top_k=5)</div>
+        <p>Encodes the query string using the same MiniLM model (crucial — same vector space as ingestion). Runs <code>col.query(query_embeddings=q_vec, n_results=min(top_k, count))</code> for each collection. Collects <code>(distance, text)</code> tuples across all collections, sorts by cosine distance ascending (lower = more similar), returns the top-k texts.</p>
+      </div>
+      <div class="fn-card">
+        <div class="fn-name">list_collections(chroma_path) → list[str]</div>
+        <p>Calls <code>client.list_collections()</code> — in ChromaDB v0.6+ this returns plain strings directly. In v0.5 it returned Collection objects, requiring <code>[c.name for c in ...]</code>. This breaking change caused the <code>NotImplementedError</code> seen during testing and required a one-line fix.</p>
+      </div>
+      <div class="callout green mt-2">
+        <p><strong>🔄 Lazy loading pattern:</strong> <code>_embedder</code> and <code>_chroma_client</code> are module-level globals initialised to <code>None</code>. <code>_get_embedder()</code> initialises on first call. This avoids loading the 90MB model at import time — the app starts instantly and loads the model only when the first document is processed or query is made.</p>
+      </div>
+      <div class="callout blue mt-2">
+        <p><strong>📐 Why the same model for ingestion and query?</strong> The embedding model maps text to a position in a 384-dimensional vector space. If document chunks and query questions use different models, they land in different spaces and cosine similarity scores are meaningless. The model is a fixed coordinate system — consistency is mandatory.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="route-card svc mb-3">
+  <h5>🧠 rag_service.py — Parse → Chunk → Embed → Store → Retrieve</h5>
+  <p style="font-size:.85rem;color:#546e7a;margin-bottom:.75rem;">
+    The complete RAG pipeline. No Flask imports — pure Python callable from any route or test harness.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="code-block" style="white-space:pre;font-size:.72rem;"><span class="cm">"""app/services/rag_service.py — parse→chunk→embed→store→retrieve"""</span>
+<span class="kw">import</span> logging, re, time, uuid
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+
+logger = logging.<span class="fn">getLogger</span>(<span class="st">"rag_explainer.rag"</span>)
+
+_embedder      = <span class="kw">None</span>   <span class="cm"># lazy-loaded on first use (~90MB model)</span>
+_chroma_client = <span class="kw">None</span>   <span class="cm"># lazy-loaded on first use</span>
+
+<span class="kw">def</span> <span class="fn">_get_embedder</span>(model_name: str):
+    <span class="kw">global</span> _embedder
+    <span class="kw">if</span> _embedder <span class="kw">is None</span>:
+        <span class="kw">from</span> sentence_transformers <span class="kw">import</span> SentenceTransformer
+        t = time.<span class="fn">perf_counter</span>()
+        _embedder = <span class="fn">SentenceTransformer</span>(model_name)   <span class="cm"># ~4s cold start</span>
+        logger.<span class="fn">info</span>(<span class="st">"RAG | EMBEDDER READY | model=%s duration_ms=%d"</span>,
+                    model_name, <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t) * <span class="num">1000</span>))
+    <span class="kw">return</span> _embedder
+
+<span class="kw">def</span> <span class="fn">_get_chroma</span>(chroma_path: str):
+    <span class="kw">global</span> _chroma_client
+    <span class="kw">if</span> _chroma_client <span class="kw">is None</span>:
+        <span class="kw">import</span> chromadb
+        _chroma_client = chromadb.<span class="fn">PersistentClient</span>(path=chroma_path)
+        logger.<span class="fn">info</span>(<span class="st">"RAG | CHROMA READY"</span>)
+    <span class="kw">return</span> _chroma_client
+
+<span class="cm"># ── Document parsing ──────────────────────────────────────────────────</span>
+
+<span class="kw">def</span> <span class="fn">parse_pdf</span>(file_path: str) -> str:
+    <span class="kw">import</span> PyPDF2
+    text_parts = []
+    <span class="kw">with</span> <span class="fn">open</span>(file_path, <span class="st">"rb"</span>) <span class="kw">as</span> f:
+        reader = PyPDF2.<span class="fn">PdfReader</span>(f)
+        <span class="kw">for</span> page <span class="kw">in</span> reader.pages:
+            text_parts.<span class="fn">append</span>(page.<span class="fn">extract_text</span>() <span class="kw">or</span> <span class="st">""</span>)
+    <span class="kw">return</span> <span class="st">"\n"</span>.<span class="fn">join</span>(text_parts)
+
+<span class="kw">def</span> <span class="fn">parse_docx</span>(file_path: str) -> str:
+    <span class="kw">from</span> docx <span class="kw">import</span> Document
+    doc = <span class="fn">Document</span>(file_path)
+    <span class="kw">return</span> <span class="st">"\n"</span>.<span class="fn">join</span>(p.text <span class="kw">for</span> p <span class="kw">in</span> doc.paragraphs <span class="kw">if</span> p.text.<span class="fn">strip</span>())
+
+<span class="kw">def</span> <span class="fn">parse_document</span>(file_path: str) -> str:
+    ext = Path(file_path).suffix.<span class="fn">lower</span>()
+    <span class="kw">if</span>   ext == <span class="st">".pdf"</span>:            <span class="kw">return</span> <span class="fn">parse_pdf</span>(file_path)
+    <span class="kw">elif</span> ext <span class="kw">in</span> (<span class="st">".docx"</span>, <span class="st">".doc"</span>): <span class="kw">return</span> <span class="fn">parse_docx</span>(file_path)
+    <span class="kw">else</span>: <span class="kw">raise</span> <span class="fn">ValueError</span>(<span class="fn">f</span><span class="st">"Unsupported file type: {ext}"</span>)
+
+<span class="cm"># ── Chunking ──────────────────────────────────────────────────────────</span>
+
+<span class="kw">def</span> <span class="fn">chunk_text</span>(text: str, chunk_size: int = <span class="num">500</span>, overlap: int = <span class="num">80</span>) -> list:
+    text      = re.<span class="fn">sub</span>(r<span class="st">"\s+"</span>, <span class="st">" "</span>, text).<span class="fn">strip</span>()
+    sentences = re.<span class="fn">split</span>(r<span class="st">'(?&lt;=[.!?])\s+'</span>, text)   <span class="cm"># split on sentence end</span>
+    chunks, current, cur_words = [], [], <span class="num">0</span>
+    <span class="kw">for</span> sentence <span class="kw">in</span> sentences:
+        words = sentence.<span class="fn">split</span>()
+        <span class="kw">if</span> cur_words + <span class="fn">len</span>(words) > chunk_size <span class="kw">and</span> current:
+            chunks.<span class="fn">append</span>(<span class="st">" "</span>.<span class="fn">join</span>(current))
+            overlap_words = current[-overlap:] <span class="kw">if</span> overlap < <span class="fn">len</span>(current) <span class="kw">else</span> current[:]
+            current, cur_words = overlap_words + words, <span class="fn">len</span>(overlap_words) + <span class="fn">len</span>(words)
+        <span class="kw">else</span>:
+            current.<span class="fn">extend</span>(words)
+            cur_words += <span class="fn">len</span>(words)
+    <span class="kw">if</span> current: chunks.<span class="fn">append</span>(<span class="st">" "</span>.<span class="fn">join</span>(current))
+    <span class="kw">return</span> [c <span class="kw">for</span> c <span class="kw">in</span> chunks <span class="kw">if</span> c.<span class="fn">strip</span>()]
+
+<span class="cm"># ── SSE ingestion pipeline ────────────────────────────────────────────</span>
+
+<span class="kw">def</span> <span class="fn">process_document_sse</span>(file_path, original_filename,
+                          chroma_path, embed_model,
+                          chunk_size=<span class="num">500</span>, overlap=<span class="num">80</span>):
+    <span class="kw">def</span> <span class="fn">sse</span>(event, data):
+        <span class="kw">return</span> <span class="fn">f</span><span class="st">"event: {event}\ndata: {data.replace(chr(10),' ')}\n\n"</span>
+    <span class="kw">try</span>:
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"📄 Step 1/5 — Parsing document…"</span>)
+        raw_text = <span class="fn">parse_document</span>(file_path)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="fn">f</span><span class="st">"✅ Parsed {len(raw_text.split()):,} words"</span>)
+
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="fn">f</span><span class="st">"✂️ Step 2/5 — Chunking (size={chunk_size}, overlap={overlap})…"</span>)
+        chunks = <span class="fn">chunk_text</span>(raw_text, chunk_size=chunk_size, overlap=overlap)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="fn">f</span><span class="st">"✅ Created {len(chunks)} chunks"</span>)
+
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="fn">f</span><span class="st">"🧠 Step 3/5 — Loading model «{embed_model}»…"</span>)
+        embedder = <span class="fn">_get_embedder</span>(embed_model)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"✅ Embedding model ready"</span>)
+
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="fn">f</span><span class="st">"⚙️ Step 4/5 — Embedding {len(chunks)} chunks…"</span>)
+        embeddings = []
+        <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(<span class="num">0</span>, <span class="fn">len</span>(chunks), <span class="num">32</span>):       <span class="cm"># batch_size = 32</span>
+            batch = chunks[i: i + <span class="num">32</span>]
+            embeddings.<span class="fn">extend</span>(embedder.<span class="fn">encode</span>(batch, show_progress_bar=<span class="kw">False</span>).<span class="fn">tolist</span>())
+            pct = <span class="fn">min</span>(<span class="num">100</span>, <span class="fn">int</span>((i + <span class="fn">len</span>(batch)) / <span class="fn">len</span>(chunks) * <span class="num">100</span>))
+            <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="fn">f</span><span class="st">"   Embedding… {pct}% ({i+len(batch)}/{len(chunks)})"</span>)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="fn">f</span><span class="st">"✅ Embeddings done (dim={len(embeddings[0])})"</span>)
+
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"🗄️ Step 5/5 — Storing in ChromaDB…"</span>)
+        client = <span class="fn">_get_chroma</span>(chroma_path)
+        col_name = re.<span class="fn">sub</span>(r<span class="st">"[^a-zA-Z0-9_-]"</span>, <span class="st">"_"</span>, Path(original_filename).stem)[:<span class="num">60</span>]
+        <span class="kw">try</span>: client.<span class="fn">delete_collection</span>(col_name)   <span class="cm"># idempotent re-upload</span>
+        <span class="kw">except</span>: <span class="kw">pass</span>
+        col = client.<span class="fn">create_collection</span>(name=col_name,
+              metadata={<span class="st">"source"</span>: original_filename, <span class="st">"hnsw:space"</span>: <span class="st">"cosine"</span>})
+        col.<span class="fn">add</span>(documents=chunks, embeddings=embeddings,
+               ids=[<span class="fn">str</span>(uuid.<span class="fn">uuid4</span>()) <span class="kw">for</span> _ <span class="kw">in</span> chunks],
+               metadatas=[{<span class="st">"source"</span>: original_filename, <span class="st">"chunk_index"</span>: i}
+                           <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(<span class="fn">len</span>(chunks))])
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"done"</span>, <span class="fn">f</span><span class="st">"🎉 «{original_filename}» indexed! Collection: {col_name}"</span>)
+
+    <span class="kw">except</span> Exception <span class="kw">as</span> exc:
+        logger.<span class="fn">exception</span>(<span class="st">"RAG | PIPELINE ERROR | %s"</span>, exc)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"error"</span>, <span class="fn">f</span><span class="st">"❌ Error: {exc}"</span>)
+
+<span class="cm"># ── Query / retrieve ──────────────────────────────────────────────────</span>
+
+<span class="kw">def</span> <span class="fn">list_collections</span>(chroma_path: str) -> list:
+    <span class="kw">try</span>:
+        <span class="kw">return</span> <span class="fn">_get_chroma</span>(chroma_path).<span class="fn">list_collections</span>()  <span class="cm"># v0.6+ returns list[str]</span>
+    <span class="kw">except</span>: <span class="kw">return</span> []
+
+<span class="kw">def</span> <span class="fn">retrieve_context</span>(query, chroma_path, embed_model,
+                      collection_name=<span class="kw">None</span>, top_k=<span class="num">5</span>) -> list:
+    client   = <span class="fn">_get_chroma</span>(chroma_path)
+    embedder = <span class="fn">_get_embedder</span>(embed_model)
+    q_vec    = embedder.<span class="fn">encode</span>([query], show_progress_bar=<span class="kw">False</span>).<span class="fn">tolist</span>()
+    col_names = [collection_name] <span class="kw">if</span> collection_name <span class="kw">else</span> client.<span class="fn">list_collections</span>()
+    all_results = []
+    <span class="kw">for</span> name <span class="kw">in</span> col_names:
+        <span class="kw">try</span>:
+            col   = client.<span class="fn">get_collection</span>(name)
+            <span class="kw">if</span> col.<span class="fn">count</span>() == <span class="num">0</span>: <span class="kw">continue</span>
+            res   = col.<span class="fn">query</span>(query_embeddings=q_vec,
+                              n_results=<span class="fn">min</span>(top_k, col.<span class="fn">count</span>()))
+            docs  = res.<span class="fn">get</span>(<span class="st">"documents"</span>, [[]])[<span class="num">0</span>]
+            dists = res.<span class="fn">get</span>(<span class="st">"distances"</span>,  [[]])[<span class="num">0</span>]
+            all_results.<span class="fn">extend</span>(<span class="fn">zip</span>(dists, docs))   <span class="cm"># (distance, text) tuples</span>
+        <span class="kw">except</span> Exception <span class="kw">as</span> e:
+            logger.<span class="fn">warning</span>(<span class="st">"RAG | RETRIEVE ERROR | collection=%s error=%s"</span>, name, e)
+    all_results.<span class="fn">sort</span>(key=<span class="kw">lambda</span> x: x[<span class="num">0</span>])          <span class="cm"># ascending cosine distance</span>
+    <span class="kw">return</span> [doc <span class="kw">for</span> _, doc <span class="kw">in</span> all_results[:top_k]]</div>
+    </div>
+    <div class="col-lg-5">
+      <div class="callout green">
+        <p><strong>🔄 Lazy loading — why globals?</strong>
+        <code>_embedder</code> and <code>_chroma_client</code> are module-level globals initialised to <code>None</code>. <code>_get_embedder()</code> initialises on the first call only — the 90MB MiniLM model takes ~4 seconds to load. Without lazy loading the app startup would stall for 4 seconds on every restart, even if no document is ever processed in that session.</p>
+      </div>
+      <div class="callout blue mt-2">
+        <p><strong>✂️ Sentence-aware chunking — why not just split on word count?</strong>
+        Splitting purely on word count would cut in the middle of a sentence — <em>"The goalkeeper may use hands inside the penalty"</em> / <em>"area subject to restrictions"</em>. The regex <code>(?&lt;=[.!?])\s+</code> uses a lookbehind to split only after sentence-ending punctuation, keeping each sentence intact. The 80-word overlap then ensures no key sentence is lost at a chunk boundary.</p>
+      </div>
+      <div class="callout orange mt-2">
+        <p><strong>⚙️ Batch encoding — why batch_size=32?</strong>
+        <code>embedder.encode()</code> runs the neural network over each text. Sending all chunks as one batch maximises GPU/CPU parallelism but risks OOM errors on large documents. Batch size 32 balances throughput against memory — each batch processes ~16,000 words and takes ~100ms on Apple Silicon. Progress is yielded after each batch so the admin terminal shows live percentage.</p>
+      </div>
+      <div class="callout purple mt-2">
+        <p><strong>🗄️ Delete-then-create — idempotent re-uploads:</strong>
+        Before creating the ChromaDB collection, the service tries to <code>delete_collection(col_name)</code> and silently ignores errors if it doesn't exist. This makes re-uploading the same document safe — no duplicate vectors, no stale chunks from a previous version. The collection name is derived from the filename stem with non-alphanumeric characters replaced by underscores.</p>
+      </div>
+      <div class="callout teal mt-2">
+        <p><strong>📐 cosine vs dot product vs euclidean?</strong>
+        <code>hnsw:space: "cosine"</code> uses cosine similarity — it measures the angle between vectors, ignoring their magnitude. This is ideal for text embeddings where the same concept expressed in a short sentence and a long paragraph should match equally well. Dot product favours longer texts; euclidean distance is sensitive to vector magnitude. Cosine is the standard choice for semantic search.</p>
+      </div>
+      <div class="callout red mt-2">
+        <p><strong>⚠️ ChromaDB v0.6 breaking change:</strong>
+        In v0.5, <code>client.list_collections()</code> returned <code>list[Collection]</code> objects requiring <code>[c.name for c in ...]</code>. In v0.6+ it returns <code>list[str]</code> directly. This caused a <code>NotImplementedError</code> during testing. The fix was removing the <code>.name</code> attribute access — both <code>list_collections()</code> and <code>retrieve_context()</code> now iterate the strings directly.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Summary -->
+{#<div class="rag-card mb-4" style="background:linear-gradient(135deg,#e8f5e9 0%,#e3f2fd 50%,#f3e5f5 100%);">#}
+{#  <div class="rag-card-header">#}
+{#    <div class="rag-card-icon" style="background:#fff;">📁</div>#}
+{#    <div>#}
+{#      <p class="rag-card-title">Complete File Structure &amp; Technology Decisions</p>#}
+{#      <p class="rag-card-sub">Every file explained + why each technology was chosen</p>#}
+{#    </div>#}
+{#  </div>#}
+{#  <hr class="rag-divider" />#}
+{#  <div class="row g-3">#}
+{#    <div class="col-md-6">#}
+{#      <div class="code-block">#}
+{#rag_explainer/#}
+{#├── <span class="imp">run.py</span>                <span class="cm"># Entry point, app factory</span>#}
+{#├── <span class="imp">.env</span>                  <span class="cm"># Secrets (gitignored)</span>#}
+{#├── <span class="imp">.env.example</span>          <span class="cm"># Template (committed)</span>#}
+{#├── <span class="imp">requirements.txt</span>       <span class="cm"># 11 pinned dependencies</span>#}
+{#├── <span class="imp">reset_rag_data.sh</span>     <span class="cm"># Wipe uploads + vectorstore</span>#}
+{#├── <span class="imp">log_to_json.py</span>        <span class="cm"># Log → structured JSON parser</span>#}
+{#│#}
+{#├── app/#}
+{#│   ├── routes/#}
+{#│   │   ├── <span class="fn">auth.py</span>        <span class="cm"># OIDC/PKCE login/callback/logout</span>#}
+{#│   │   ├── <span class="fn">home.py</span>        <span class="cm"># RAG explainer landing page</span>#}
+{#│   │   ├── <span class="fn">admin.py</span>       <span class="cm"># Upload + SSE pipeline stream</span>#}
+{#│   │   ├── <span class="fn">chat.py</span>        <span class="cm"># RAG query + Claude SSE stream</span>#}
+{#│   │   └── <span class="fn">iam.py</span>         <span class="cm"># IAM/OAuth2/OIDC/Keycloak page</span>#}
+{#│   │#}
+{#│   ├── services/#}
+{#│   │   ├── <span class="fn">auth_service.py</span>    <span class="cm"># PKCE + decorators</span>#}
+{#│   │   ├── <span class="fn">rag_service.py</span>     <span class="cm"># Full RAG pipeline</span>#}
+{#│   │   └── <span class="fn">logging_config.py</span>  <span class="cm"># Rotating file + console log</span>#}
+{#│   │#}
+{#│   ├── templates/              <span class="cm"># Jinja2 HTML (base + 6 pages)</span>#}
+{#│   └── static/img/             <span class="cm"># Cooking analogy + KC screenshots</span>#}
+{#│#}
+{#├── uploads/          <span class="cm"># Uploaded PDFs/DOCX (gitignored)</span>#}
+{#├── vectorstore/      <span class="cm"># ChromaDB persistent data (gitignored)</span>#}
+{#├── logs/             <span class="cm"># Rotating log files (gitignored)</span>#}
+{#└── keycloak/#}
+{#    └── <span class="st">rag-explainer-realm.json</span>  <span class="cm"># Import into Keycloak</span>#}
+{#      </div>#}
+{#    </div>#}
+{#    <div class="col-md-6">#}
+{#      <p class="fw-700 mb-2" style="font-size:.88rem;color:var(--rag-text);">Technology decisions — why each choice was made:</p>#}
+{#      <div class="inline-step"><span style="font-size:1.1rem;">🐍</span><div><strong>Flask over Django:</strong> Micro-framework simplicity. No ORM needed (ChromaDB is the store), no admin (Keycloak provides it), no forms framework (JS + fetch). Django's batteries would be unused overhead.</div></div>#}
+{#      <div class="inline-step"><span style="font-size:1.1rem;">🔴</span><div><strong>Keycloak over Auth0/Okta:</strong> Zero licensing cost, full data sovereignty, identical enterprise features. One manual step: the User Realm Role Mapper must be added to the dedicated client scope in Keycloak 26.</div></div>#}
+{#      <div class="inline-step"><span style="font-size:1.1rem;">🧠</span><div><strong>MiniLM-L6-v2 over OpenAI embeddings:</strong> Runs locally — no API cost, no per-query latency, no data leaving your network. 384 dims is sufficient for POC. Downloads once and caches in <code>.venv</code>.</div></div>#}
+{#      <div class="inline-step"><span style="font-size:1.1rem;">🗄️</span><div><strong>ChromaDB over pgvector:</strong> Zero infrastructure — runs as a Python library, persists to filesystem. For production with existing Postgres, <code>pgvector</code> is the natural upgrade: same SQL interface, no new server.</div></div>#}
+{#      <div class="inline-step"><span style="font-size:1.1rem;">📡</span><div><strong>SSE over WebSockets:</strong> Server-Sent Events are unidirectional (server → client), simpler in Flask, and perfect for streaming pipeline progress and LLM tokens. No client message needed mid-stream.</div></div>#}
+{#      <div class="inline-step"><span style="font-size:1.1rem;">🔒</span><div><strong>Stateless PKCE (state = lookup key):</strong> Avoids all session cookie issues during Keycloak redirect. The OAuth2 <code>state</code> param echoed back by Keycloak is the perfect correlation token — no cookie dependency.</div></div>#}
+{#    </div>#}
+{#  </div>#}
+{#</div>#}
+
+ <div class="row g-3">
+  <div class="col-md-6">
+    <div class="code-block" style="white-space:pre;font-size:.78rem;">rag_explainer/
+├── <span class="imp">run.py</span>                    <span class="cm"># Entry point, app factory</span>
+├── <span class="imp">.env</span>                      <span class="cm"># Secrets (gitignored)</span>
+├── <span class="imp">.env.example</span>              <span class="cm"># Template (committed)</span>
+├── <span class="imp">requirements.txt</span>           <span class="cm"># 11 pinned dependencies</span>
+├── <span class="imp">reset_rag_data.sh</span>          <span class="cm"># Wipe uploads + vectorstore</span>
+├── <span class="imp">log_to_json.py</span>             <span class="cm"># Log → structured JSON parser</span>
+│
+├── app/
+│   ├── routes/
+│   │   ├── <span class="fn">auth.py</span>            <span class="cm"># OIDC/PKCE login/callback/logout</span>
+│   │   ├── <span class="fn">home.py</span>            <span class="cm"># RAG explainer landing page</span>
+│   │   ├── <span class="fn">admin.py</span>           <span class="cm"># Upload + SSE pipeline stream</span>
+│   │   ├── <span class="fn">chat.py</span>            <span class="cm"># RAG query + Claude SSE stream</span>
+│   │   └── <span class="fn">iam.py</span>             <span class="cm"># IAM/OAuth2/OIDC/Keycloak page</span>
+│   │
+│   ├── services/
+│   │   ├── <span class="fn">auth_service.py</span>    <span class="cm"># PKCE + decorators</span>
+│   │   ├── <span class="fn">rag_service.py</span>     <span class="cm"># Full RAG pipeline</span>
+│   │   └── <span class="fn">logging_config.py</span>  <span class="cm"># Rotating file + console log</span>
+│   │
+│   ├── templates/              <span class="cm"># Jinja2 HTML (base + 6 pages)</span>
+│   └── static/img/             <span class="cm"># Cooking analogy + KC screenshots</span>
+│
+├── uploads/                    <span class="cm"># Uploaded PDFs/DOCX (gitignored)</span>
+├── vectorstore/                <span class="cm"># ChromaDB persistent data (gitignored)</span>
+├── logs/                       <span class="cm"># Rotating log files (gitignored)</span>
+└── keycloak/
+    └── <span class="st">rag-explainer-realm.json</span>  <span class="cm"># Import into Keycloak</span></div>
+  </div>
+  <div class="col-md-6">
+    <p class="fw-700 mb-2" style="font-size:.88rem;color:var(--rag-text);">Technology decisions — why each choice was made:</p>
+    <div class="inline-step"><span style="font-size:1.1rem;">🐍</span><div><strong>Flask over Django:</strong> Micro-framework simplicity. No ORM needed (ChromaDB is the store), no admin (Keycloak provides it), no forms framework (JS + fetch). Django's batteries would be unused overhead.</div></div>
+    <div class="inline-step"><span style="font-size:1.1rem;">🔴</span><div><strong>Keycloak over Auth0/Okta:</strong> Zero licensing cost, full data sovereignty, identical enterprise features. One manual step: the User Realm Role Mapper must be added to the dedicated client scope in Keycloak 26.</div></div>
+    <div class="inline-step"><span style="font-size:1.1rem;">🧠</span><div><strong>MiniLM-L6-v2 over OpenAI embeddings:</strong> Runs locally — no API cost, no per-query latency, no data leaving your network. 384 dims is sufficient for POC. Downloads once and caches in <code>.venv</code>.</div></div>
+    <div class="inline-step"><span style="font-size:1.1rem;">🗄️</span><div><strong>ChromaDB over pgvector:</strong> Zero infrastructure — runs as a Python library, persists to filesystem. For production with existing Postgres, <code>pgvector</code> is the natural upgrade: same SQL interface, no new server.</div></div>
+    <div class="inline-step"><span style="font-size:1.1rem;">📡</span><div><strong>SSE over WebSockets:</strong> Server-Sent Events are unidirectional (server → client), simpler in Flask, and perfect for streaming pipeline progress and LLM tokens. No client message needed mid-stream.</div></div>
+    <div class="inline-step"><span style="font-size:1.1rem;">🔒</span><div><strong>Stateless PKCE (state = lookup key):</strong> Avoids all session cookie issues during Keycloak redirect. The OAuth2 <code>state</code> param echoed back by Keycloak is the perfect correlation token — no cookie dependency.</div></div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.screenshot-img').forEach(img => {
+  img.addEventListener('click', function () { this.classList.toggle('zoomed'); });
+});
+document.addEventListener('click', function (e) {
+  if (!e.target.classList.contains('screenshot-img')) {
+    document.querySelectorAll('.screenshot-img.zoomed').forEach(img => img.classList.remove('zoomed'));
+  }
+});
+</script>
+{% endblock %}
