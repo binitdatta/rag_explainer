@@ -37,6 +37,7 @@ def create_app():
     from app.routes.chat  import chat_bp
     from app.routes.iam import iam_bp
     from app.routes.app_explained import app_explained_bp
+    from app.routes.faq import faq_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(home_bp)
@@ -44,6 +45,7 @@ def create_app():
     app.register_blueprint(chat_bp)
     app.register_blueprint(iam_bp)
     app.register_blueprint(app_explained_bp)
+    app.register_blueprint(faq_bp)
 
     return app
 

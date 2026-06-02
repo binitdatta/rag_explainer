@@ -1,0 +1,780 @@
+{% extends "base.html" %}
+{% block title %}FAQ — RAG Explainer{% endblock %}
+
+{% block head_extra %}
+<style>
+.faq-hero {
+  background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 40%, #1565c0 80%, #00acc1 100%);
+  border-radius: 20px; padding: 3rem 2.5rem; color: #fff;
+  position: relative; overflow: hidden; margin-bottom: 2.5rem;
+}
+.faq-hero::before {
+  content:''; position:absolute; inset:0;
+  background: radial-gradient(circle at 75% 40%, rgba(255,255,255,.07) 0%, transparent 55%);
+}
+.faq-hero h1 { font-size:2.4rem; font-weight:800; letter-spacing:-1px; }
+.faq-hero p  { font-size:1.05rem; opacity:.88; max-width:680px; }
+.faq-hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600; margin-bottom:1rem;
+}
+
+/* Category heading */
+.faq-category {
+  font-size:1.1rem; font-weight:800; color:var(--rag-text);
+  letter-spacing:-.3px; margin-bottom:.75rem; margin-top:1.75rem;
+  display:flex; align-items:center; gap:.6rem;
+}
+.faq-category:first-of-type { margin-top:0; }
+.faq-cat-line {
+  flex:1; height:2px;
+  background: linear-gradient(to right, var(--rag-primary), transparent);
+  border-radius:2px;
+}
+
+/* Accordion overrides */
+.accordion-item {
+  border:1px solid var(--rag-border) !important;
+  border-radius:12px !important;
+  margin-bottom:.5rem;
+  overflow:hidden;
+  box-shadow: 0 1px 4px rgba(21,101,192,.06);
+}
+.accordion-button {
+  font-weight:600; font-size:.9rem; color:var(--rag-text) !important;
+  background:#fff !important;
+  border-radius:12px !important;
+  padding:.9rem 1.25rem;
+}
+.accordion-button:not(.collapsed) {
+  background: linear-gradient(135deg, #f0f4ff 0%, #e8eeff 100%) !important;
+  color:var(--rag-primary) !important;
+  box-shadow: none !important;
+}
+.accordion-button::after {
+  filter: hue-rotate(200deg);
+}
+.accordion-button:focus { box-shadow: none !important; }
+.accordion-body {
+  font-size:.86rem; color:#37474f; line-height:1.75;
+  padding:1rem 1.25rem 1.25rem;
+  background:#fafbff;
+}
+.accordion-body code {
+  font-family:'JetBrains Mono',monospace; font-size:.8em;
+  background:#e3f2fd; color:#0d47a1; border-radius:4px; padding:1px 5px;
+}
+.accordion-body strong { color:var(--rag-text); }
+
+/* Answer badge */
+.ans-badge {
+  display:inline-block; font-size:.68rem; font-weight:700;
+  border-radius:6px; padding:1px 8px; margin-bottom:.5rem;
+}
+.ans-badge.blue   { background:#e3f2fd; color:#0d47a1; }
+.ans-badge.green  { background:#e8f5e9; color:#1b5e20; }
+.ans-badge.purple { background:#f3e5f5; color:#4a148c; }
+.ans-badge.orange { background:#fff3e0; color:#e65100; }
+.ans-badge.teal   { background:#e0f2f1; color:#004d40; }
+.ans-badge.red    { background:#ffebee; color:#b71c1c; }
+
+/* Inline highlight box */
+.faq-highlight {
+  border-radius:8px; padding:.6rem .9rem; margin:.5rem 0;
+  border-left:3px solid; font-size:.83rem;
+}
+.faq-highlight.blue   { background:#e3f2fd; border-color:#1565c0; }
+.faq-highlight.green  { background:#e8f5e9; border-color:#2e7d32; }
+.faq-highlight.purple { background:#f3e5f5; border-color:#6a1b9a; }
+.faq-highlight.orange { background:#fff3e0; border-color:#e65100; }
+
+/* Search box */
+.faq-search {
+  background:#fff; border:2px solid var(--rag-border); border-radius:12px;
+  padding:.65rem 1rem .65rem 2.75rem; font-size:.9rem; width:100%;
+  outline:none; transition: border-color .2s;
+}
+.faq-search:focus { border-color:var(--rag-primary); }
+.faq-search-wrap { position:relative; margin-bottom:2rem; }
+.faq-search-wrap .bi {
+  position:absolute; left:.9rem; top:50%; transform:translateY(-50%);
+  color:var(--rag-text-muted); font-size:1rem;
+}
+
+/* Count badge */
+.cat-count {
+  display:inline-block; background:var(--rag-surface-2); color:var(--rag-text-muted);
+  border-radius:20px; padding:1px 9px; font-size:.72rem; font-weight:700; margin-left:.4rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="faq-hero">
+  <div class="faq-hero-badge"><i class="bi bi-question-circle-fill"></i> FAQ</div>
+  <h1>Frequently Asked Questions</h1>
+  <p>Everything you need to know about RAG, Flask, OAuth2, OIDC, embeddings, vector databases, and the patterns used in this application — explained plainly.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<!-- Search -->
+<div class="faq-search-wrap">
+  <i class="bi bi-search"></i>
+  <input type="text" class="faq-search" id="faqSearch" placeholder="Search questions…" oninput="filterFAQ(this.value)">
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CATEGORY 1 — Python Dependencies & Packages
+     ══════════════════════════════════════════════════════════════ -->
+<div class="faq-category">📦 Python Dependencies &amp; Packages <span class="cat-count">6</span><div class="faq-cat-line"></div></div>
+
+<div class="accordion" id="acc-deps">
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#d1">
+        What is a Python package and how does pip install it?
+      </button>
+    </h2>
+    <div id="d1" class="accordion-collapse collapse" data-bs-parent="#acc-deps">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Packages</span>
+        A Python package is a reusable library of code published to <strong>PyPI</strong> (the Python Package Index at pypi.org). When you run <code>pip install flask</code>, pip downloads the package from PyPI, resolves its dependencies, and installs everything into your active Python environment. Running <code>pip install -r requirements.txt</code> installs all packages listed in the file at once — the standard way to set up a project.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#d2">
+        What is the difference between import and from…import in Python?
+      </button>
+    </h2>
+    <div id="d2" class="accordion-collapse collapse" data-bs-parent="#acc-deps">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Imports</span>
+        <code>import flask</code> imports the entire module — you then access things as <code>flask.Flask</code>. <code>from flask import Flask</code> imports only the named item directly into the current namespace, so you can use <code>Flask</code> directly without the prefix. In this app, <code>from flask import Blueprint, current_app, session</code> imports multiple specific names from Flask in one line, which is the idiomatic Python style.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#d3">
+        Why are some imports inside functions rather than at the top of the file?
+      </button>
+    </h2>
+    <div id="d3" class="accordion-collapse collapse" data-bs-parent="#acc-deps">
+      <div class="accordion-body">
+        <span class="ans-badge orange">Lazy Loading</span>
+        In <code>rag_service.py</code>, heavy libraries like <code>sentence_transformers</code>, <code>PyPDF2</code>, <code>chromadb</code>, and <code>anthropic</code> are imported inside functions rather than at the top. This is called <strong>lazy importing</strong>. It means the 90MB embedding model library is only loaded when a document is first processed — not at app startup. This keeps the server start time fast (under 1 second) even though the full pipeline takes several seconds to initialise on first use.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#d4">
+        What does requirements.txt do and why pin exact versions?
+      </button>
+    </h2>
+    <div id="d4" class="accordion-collapse collapse" data-bs-parent="#acc-deps">
+      <div class="accordion-body">
+        <span class="ans-badge green">Dependencies</span>
+        <code>requirements.txt</code> is the Python equivalent of Maven's <code>pom.xml</code> — it declares what packages the project needs. Pinning exact versions like <code>chromadb==0.6.3</code> ensures that everyone who installs the project gets the exact same library versions, preventing "works on my machine" bugs caused by a dependency releasing a breaking change. The ChromaDB v0.6 breaking change (where <code>list_collections()</code> changed its return type) is a real example of why pinning matters.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#d5">
+        What is a Python virtual environment and why is it needed?
+      </button>
+    </h2>
+    <div id="d5" class="accordion-collapse collapse" data-bs-parent="#acc-deps">
+      <div class="accordion-body">
+        <span class="ans-badge green">Venv</span>
+        A virtual environment (<code>.venv</code>) is an isolated Python installation with its own packages. Without it, every project shares the same global Python install — if Project A needs <code>flask==2.3</code> and Project B needs <code>flask==3.1</code>, installing one breaks the other. Create with <code>python3.12 -m venv .venv</code>, activate with <code>source .venv/bin/activate</code>, then <code>pip install -r requirements.txt</code>. The <code>.venv/</code> folder is in <code>.gitignore</code> — never committed.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#d6">
+        How does python-dotenv load environment variables?
+      </button>
+    </h2>
+    <div id="d6" class="accordion-collapse collapse" data-bs-parent="#acc-deps">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Config</span>
+        <code>python-dotenv</code> reads key=value pairs from a <code>.env</code> file and injects them into <code>os.environ</code>. Calling <code>load_dotenv()</code> at the very top of <code>run.py</code> (before any other imports) means all service modules can call <code>os.getenv("ANTHROPIC_API_KEY")</code> without needing to import dotenv themselves. The <code>.env</code> file is in <code>.gitignore</code> — only <code>.env.example</code> (with placeholder values) is committed to Git.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CATEGORY 2 — Flask Framework
+     ══════════════════════════════════════════════════════════════ -->
+<div class="faq-category">🐍 Flask Framework — Routes, Blueprints &amp; Templates <span class="cat-count">7</span><div class="faq-cat-line"></div></div>
+
+<div class="accordion" id="acc-flask">
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f1">
+        What is a Flask Blueprint and why use them?
+      </button>
+    </h2>
+    <div id="f1" class="accordion-collapse collapse" data-bs-parent="#acc-flask">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Blueprints</span>
+        A Blueprint is Flask's modular routing system — a way to organise related routes into a self-contained unit. Instead of registering all routes on the main <code>app</code> object, each Blueprint defines its own routes and is registered with a URL prefix. This app uses five blueprints: <code>auth_bp</code> (<code>/auth</code>), <code>home_bp</code> (<code>/</code>), <code>admin_bp</code> (<code>/admin</code>), <code>chat_bp</code> (<code>/chat</code>), <code>iam_bp</code> (<code>/iam</code>). Each lives in its own file, making the codebase easy to navigate and extend.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f2">
+        What is the Application Factory Pattern in Flask?
+      </button>
+    </h2>
+    <div id="f2" class="accordion-collapse collapse" data-bs-parent="#acc-flask">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Factory Pattern</span>
+        The Application Factory Pattern wraps Flask app creation in a <code>create_app()</code> function rather than creating the app at module level. Benefits: configuration can be passed in, Blueprints are imported inside the function (avoiding circular imports), and the app can be created multiple times with different configs (e.g. for testing). In this app, <code>run.py</code> calls <code>create_app()</code> which loads config from environment variables, registers all Blueprints, creates required directories, and returns the configured app.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f3">
+        What is Jinja2 and how do Flask templates work?
+      </button>
+    </h2>
+    <div id="f3" class="accordion-collapse collapse" data-bs-parent="#acc-flask">
+      <div class="accordion-body">
+        <span class="ans-badge green">Jinja2</span>
+            Jinja2 is Flask's built-in templating engine. It extends HTML with <code>&#123;&#123; variable &#125;&#125;</code> for outputting values, <code>&#123;% if %&#125;</code>/<code>&#123;% for %&#125;</code> for logic, and <code>&#123;% extends %&#125;</code>/<code>&#123;% block %&#125;</code> for template inheritance. All pages in this app extend <code>base.html</code> which defines the navbar, footer, and Bootstrap CSS. Each page overrides <code>&#123;% block content %&#125;</code> with its own HTML. Variables like <code>user</code>, <code>roles</code>, and <code>collections</code> are passed from route functions via <code>render_template("page.html", user=..., roles=...)</code>.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f4">
+        What is current_app and why is it used instead of app?
+      </button>
+    </h2>
+    <div id="f4" class="accordion-collapse collapse" data-bs-parent="#acc-flask">
+      <div class="accordion-body">
+        <span class="ans-badge blue">App Context</span>
+        <code>current_app</code> is a Flask proxy object that points to the active application instance during a request. Service modules like <code>auth_service.py</code> and <code>rag_service.py</code> cannot import the <code>app</code> object directly — that would create circular imports. Instead they use <code>current_app.config["KC_REALM"]</code> which resolves to the correct app automatically when called within a request context. Outside a request context (e.g. at module import time), accessing <code>current_app</code> raises a RuntimeError.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f5">
+        What is the Flask session and how is it different from a database?
+      </button>
+    </h2>
+    <div id="f5" class="accordion-collapse collapse" data-bs-parent="#acc-flask">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Session</span>
+        The Flask <code>session</code> is a dictionary that persists data across multiple HTTP requests for the same user. By default it's stored in a signed cookie on the user's browser. In this app (with <code>flask-session</code>), it's stored server-side on the filesystem. The session stores the user's profile, roles, and tokens after Keycloak login. Unlike a database, it's scoped to one user's browsing session and automatically expires. It's not suitable for large data — just authentication state.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f6">
+        What is a Flask Decorator and how do @login_required and @role_required work?
+      </button>
+    </h2>
+    <div id="f6" class="accordion-collapse collapse" data-bs-parent="#acc-flask">
+      <div class="accordion-body">
+        <span class="ans-badge purple">Decorators</span>
+        A decorator is a Python function that wraps another function, adding behaviour before or after it runs. <code>@login_required</code> wraps a route function — when the route is called, it first checks <code>session.get("user")</code>. If absent, it saves the current URL and redirects to login. If present, it calls the original route function. <code>@role_required("rag-admin")</code> is a <em>decorator factory</em> — calling it with a role name returns a decorator. It stacks <code>@login_required</code> first (authentication), then checks <code>session.get("roles", [])</code> for the required role (authorisation). Returns 403 if the role is missing.
+        <div class="faq-highlight purple">
+          <strong>Stacking order matters:</strong> <code>@role_required</code> must appear above <code>@app.route</code> — decorators apply bottom-up, so the route decorator runs first to register the URL, then <code>role_required</code> wraps the function.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f7">
+        What is use_reloader=False and why is it critical for this app?
+      </button>
+    </h2>
+    <div id="f7" class="accordion-collapse collapse" data-bs-parent="#acc-flask">
+      <div class="accordion-body">
+        <span class="ans-badge orange">Critical Setting</span>
+        Flask's debug reloader watches for file changes and automatically restarts the server. To do this, it forks a child process. The problem: <code>_pkce_store</code> in <code>auth_service.py</code> is an in-process Python dict. The parent process stores the PKCE state during login. When Keycloak redirects to <code>/auth/callback</code>, the child process handles the request — but its <code>_pkce_store</code> is empty, causing "OAuth state mismatch." Setting <code>use_reloader=False</code> keeps a single process, so the dict is never lost between login and callback.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CATEGORY 3 — OAuth2, OIDC & Authentication
+     ══════════════════════════════════════════════════════════════ -->
+<div class="faq-category">🔐 OAuth2 · OIDC · Authentication &amp; Authorization <span class="cat-count">8</span><div class="faq-cat-line"></div></div>
+
+<div class="accordion" id="acc-auth">
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a1">
+        What is the difference between Authentication and Authorization?
+      </button>
+    </h2>
+    <div id="a1" class="accordion-collapse collapse" data-bs-parent="#acc-auth">
+      <div class="accordion-body">
+        <span class="ans-badge purple">AuthN vs AuthZ</span>
+        <strong>Authentication (AuthN)</strong> answers "Who are you?" — it verifies your identity (login with password, face ID, smart card). <strong>Authorization (AuthZ)</strong> answers "What are you allowed to do?" — it checks your permissions after your identity is confirmed. You cannot have AuthZ without AuthN. In this app: Keycloak handles AuthN (verifies your username and password), and Flask's <code>@role_required("rag-admin")</code> handles AuthZ (checks whether you have the admin role before allowing access to the upload page).
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a2">
+        What is OAuth2 and what problem does it solve?
+      </button>
+    </h2>
+    <div id="a2" class="accordion-collapse collapse" data-bs-parent="#acc-auth">
+      <div class="accordion-body">
+        <span class="ans-badge purple">OAuth2</span>
+        OAuth2 (RFC 6749, 2012) is an authorisation framework that allows a third-party application to access resources on behalf of a user <em>without the user giving the app their password</em>. Before OAuth2, if you wanted a calendar app to read your Google Calendar, you'd give it your Google password — granting unlimited access. OAuth2 replaces this with <strong>delegated authorisation</strong>: you grant the app a limited, time-bound, revocable token that only covers the specific permissions you approved. It powers "Sign in with Google," GitHub OAuth, and virtually every modern API.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a3">
+        What is OIDC and how does it extend OAuth2?
+      </button>
+    </h2>
+    <div id="a3" class="accordion-collapse collapse" data-bs-parent="#acc-auth">
+      <div class="accordion-body">
+        <span class="ans-badge purple">OIDC</span>
+        OpenID Connect (OIDC) is a thin identity layer built on top of OAuth2. OAuth2 handles authorisation ("can this app access my files?") but has no standard way to answer "who is this user?" OIDC adds that by standardising the <strong>ID Token</strong> (a JWT containing the user's name, email, sub, and roles), the <strong>UserInfo endpoint</strong>, and standard claims. This app uses OIDC: after Keycloak authenticates you, it issues an ID Token which Flask decodes to get your username and roles. OAuth2 alone would only tell Flask that someone is authorised — OIDC tells it <em>who</em>.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a4">
+        What are Access Tokens, ID Tokens, and Refresh Tokens?
+      </button>
+    </h2>
+    <div id="a4" class="accordion-collapse collapse" data-bs-parent="#acc-auth">
+      <div class="accordion-body">
+        <span class="ans-badge purple">Tokens</span>
+        <strong>Access Token</strong> — a short-lived credential (5–60 min) proving the client is authorised to call a specific API. Sent as <code>Bearer {token}</code> in HTTP headers. Like a cinema ticket — valid for one showing only.<br><br>
+        <strong>ID Token</strong> — a JWT containing user identity claims (name, email, sub, roles). Not used to call APIs — used by the client app to know <em>who</em> is logged in. Like a loyalty card — tells the cinema who you are, not a ticket to enter.<br><br>
+        <strong>Refresh Token</strong> — a long-lived credential (hours to weeks) used to get a new Access Token when it expires, without re-authenticating. Like a season pass — show it to get a new ticket without paying again.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a5">
+        What is PKCE and why does this app use it?
+      </button>
+    </h2>
+    <div id="a5" class="accordion-collapse collapse" data-bs-parent="#acc-auth">
+      <div class="accordion-body">
+        <span class="ans-badge purple">PKCE</span>
+        PKCE (Proof Key for Code Exchange, "pixy") protects public clients (browser/mobile apps that can't store secrets) from authorization code interception attacks. The app generates a random <code>code_verifier</code>, hashes it with SHA-256 to produce a <code>code_challenge</code>, and sends only the challenge to Keycloak. After authentication, Keycloak issues an authorization code. The app then sends the original verifier to exchange the code for tokens — Keycloak re-hashes it and compares. An attacker who intercepts the code cannot use it without the verifier.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a6">
+        What is the stateless PKCE pattern and why does it fix the OAuth state mismatch?
+      </button>
+    </h2>
+    <div id="a6" class="accordion-collapse collapse" data-bs-parent="#acc-auth">
+      <div class="accordion-body">
+        <span class="ans-badge orange">Key Pattern</span>
+        The standard PKCE pattern stores the verifier in a session cookie that must survive the Keycloak redirect. On Mac/Chrome, <code>SameSite=Lax</code> cookie settings and browser security features sometimes prevent the cookie from being sent on the callback redirect. The fix: use the OAuth2 <code>state</code> parameter as the lookup key. Store <code>_pkce_store[state] = {"verifier": ...}</code>. Keycloak echoes <code>state</code> back verbatim on the callback URL. The callback reads <code>_pkce_store[state]</code> to get the verifier — no cookie needed. The state parameter itself becomes the correlation mechanism.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a7">
+        What is a Keycloak Realm and how does it relate to this app?
+      </button>
+    </h2>
+    <div id="a7" class="accordion-collapse collapse" data-bs-parent="#acc-auth">
+      <div class="accordion-body">
+        <span class="ans-badge teal">Keycloak</span>
+        A Realm is Keycloak's top-level security domain — it holds users, roles, clients, and authentication flows. Think of it as a separate company on a shared Keycloak server. This app uses the <code>rag-explainer</code> realm (never the <code>master</code> realm, which is for Keycloak admin only). The realm contains: two users (<code>admin.rag</code>, <code>user.rag</code>), two realm roles (<code>rag-admin</code>, <code>rag-user</code>), and one OIDC client (<code>rag-explainer-app</code>). Realm roles are global — they appear in every token for every client in the realm.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a8">
+        Why were roles showing as empty [] after login?
+      </button>
+    </h2>
+    <div id="a8" class="accordion-collapse collapse" data-bs-parent="#acc-auth">
+      <div class="accordion-body">
+        <span class="ans-badge orange">Known Issue</span>
+        In Keycloak 26, realm roles are not included in tokens by default. The fix is to manually add a <strong>User Realm Role Mapper</strong> to the client's dedicated client scope (<code>rag-explainer-app-dedicated</code>). This mapper copies <code>realm_access.roles</code> from the user's profile into the ID token JWT. Without it, <code>get_user_roles(claims)</code> finds no <code>realm_access</code> key and returns <code>[]</code> — causing <code>@role_required("rag-admin")</code> to block every user with 403, including admins.
+        <div class="faq-highlight orange">
+          <strong>Fix:</strong> Keycloak Admin → Client Scopes → rag-explainer-app-dedicated → Mappers → Add mapper → User Realm Role → Token Claim Name: <code>realm_access.roles</code> → Add to ID token: ON
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CATEGORY 4 — RAG Pipeline: Tokenization, Embedding, Vector DB
+     ══════════════════════════════════════════════════════════════ -->
+<div class="faq-category">🧠 RAG Pipeline — Tokenization · Embedding · Vector Database <span class="cat-count">7</span><div class="faq-cat-line"></div></div>
+
+<div class="accordion" id="acc-rag">
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#r1">
+        What is tokenization and how is it different from chunking?
+      </button>
+    </h2>
+    <div id="r1" class="accordion-collapse collapse" data-bs-parent="#acc-rag">
+      <div class="accordion-body">
+        <span class="ans-badge green">Tokenization</span>
+        <strong>Tokenization</strong> is splitting text into the smallest units a model understands — tokens. Tokens are roughly word-pieces: "unhappiness" might be ["un", "happiness"] or ["unhappy", "ness"] depending on the tokeniser. LLMs like Claude count input length in tokens (not words or characters). <strong>Chunking</strong> is splitting a document into larger passages (hundreds of words) for storage in a vector database. They operate at different scales: tokenization is model-level, chunking is document-level. In this app, chunking uses word count (500 words) rather than token count for simplicity.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#r2">
+        What is an embedding and why does text need to be converted to a vector?
+      </button>
+    </h2>
+    <div id="r2" class="accordion-collapse collapse" data-bs-parent="#acc-rag">
+      <div class="accordion-body">
+        <span class="ans-badge green">Embeddings</span>
+        An embedding is a list of numbers (a vector) that represents the <em>meaning</em> of a piece of text in a high-dimensional space. The <code>all-MiniLM-L6-v2</code> model maps each text chunk to a 384-dimensional vector. Texts with similar meanings produce geometrically close vectors — this is the magic that lets cosine similarity find relevant passages even when exact keywords don't match. For example, "annual leave" and "vacation days" would have very similar vectors even though they share no words. Traditional keyword search would miss this match entirely.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#r3">
+        What is a Vector Database and how is ChromaDB used here?
+      </button>
+    </h2>
+    <div id="r3" class="accordion-collapse collapse" data-bs-parent="#acc-rag">
+      <div class="accordion-body">
+        <span class="ans-badge green">Vector DB</span>
+        A vector database stores embedding vectors alongside the original text and metadata, and supports fast <strong>Approximate Nearest Neighbour (ANN)</strong> search — given a query vector, return the top-k most similar stored vectors in milliseconds even over millions of records. ChromaDB is used in this app as a local persistent vector database: <code>PersistentClient(path="vectorstore/")</code> writes to disk and survives restarts. Each uploaded document becomes a named collection. At query time, the user's question is embedded and the top-5 closest chunk vectors are retrieved.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#r4">
+        Why must the same embedding model be used for ingestion and query?
+      </button>
+    </h2>
+    <div id="r4" class="accordion-collapse collapse" data-bs-parent="#acc-rag">
+      <div class="accordion-body">
+        <span class="ans-badge green">Consistency</span>
+        An embedding model maps text to a position in a fixed vector space — a 384-dimensional coordinate system. All vectors stored in ChromaDB are coordinates in the <em>MiniLM-L6-v2</em> space. If you embed a query question with a different model, it produces coordinates in a completely different space. Comparing them with cosine similarity is meaningless — like comparing GPS coordinates in WGS84 with coordinates in a different datum. The model is a fixed coordinate system: the same model must encode both documents and queries.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#r5">
+        What is cosine similarity and why use it over euclidean distance?
+      </button>
+    </h2>
+    <div id="r5" class="accordion-collapse collapse" data-bs-parent="#acc-rag">
+      <div class="accordion-body">
+        <span class="ans-badge green">Similarity</span>
+        Cosine similarity measures the <em>angle</em> between two vectors, ignoring their magnitude. A value of 1 means identical direction (same meaning), 0 means perpendicular (unrelated), -1 means opposite. For text embeddings, this is ideal because the same concept expressed in a short sentence and a long paragraph should match equally well — magnitude (related to text length) shouldn't affect relevance. Euclidean distance is sensitive to vector magnitude, making longer texts artificially more similar to other long texts. Cosine similarity is the standard choice for semantic search, hence <code>hnsw:space: "cosine"</code> in the ChromaDB collection.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#r6">
+        What is sentence-aware chunking and why does overlap matter?
+      </button>
+    </h2>
+    <div id="r6" class="accordion-collapse collapse" data-bs-parent="#acc-rag">
+      <div class="accordion-body">
+        <span class="ans-badge green">Chunking</span>
+        Sentence-aware chunking splits text on sentence boundaries (after <code>.</code> <code>!</code> <code>?</code>) rather than at fixed word counts, keeping sentences intact. This ensures a key sentence like "The goalkeeper may use hands inside the penalty area" is never split mid-sentence across two chunks. The 80-word <strong>overlap</strong> means the last 80 words of each chunk are repeated at the start of the next chunk. This prevents a sentence that spans a chunk boundary from being semantically isolated — the context carries over between adjacent chunks.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#r7">
+        What is the ChromaDB v0.6 breaking change that affected this app?
+      </button>
+    </h2>
+    <div id="r7" class="accordion-collapse collapse" data-bs-parent="#acc-rag">
+      <div class="accordion-body">
+        <span class="ans-badge orange">Breaking Change</span>
+        In ChromaDB v0.5, <code>client.list_collections()</code> returned a list of <code>Collection</code> objects. Code that iterated them needed <code>[c.name for c in collections]</code>. In v0.6, the API changed to return plain strings directly — <code>["collection_name_1", "collection_name_2"]</code>. Calling <code>.name</code> on a string raises a <code>NotImplementedError</code>. The fix was removing the <code>.name</code> attribute access. This is why pinning <code>chromadb==0.6.3</code> in <code>requirements.txt</code> matters — a minor version upgrade can break working code.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CATEGORY 5 — Document Parsing & File Uploads
+     ══════════════════════════════════════════════════════════════ -->
+<div class="faq-category">📄 Document Parsing &amp; Multipart File Uploads <span class="cat-count">4</span><div class="faq-cat-line"></div></div>
+
+<div class="accordion" id="acc-docs">
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#doc1">
+        What is a multipart file upload and how does Flask handle it?
+      </button>
+    </h2>
+    <div id="doc1" class="accordion-collapse collapse" data-bs-parent="#acc-docs">
+      <div class="accordion-body">
+        <span class="ans-badge teal">File Upload</span>
+        Multipart form data (<code>multipart/form-data</code>) is an HTTP encoding that allows a form to send both text fields and binary file data in the same request body. The browser splits the request into "parts" — each with its own headers and content. Flask exposes uploaded files via <code>request.files["document"]</code>. The file object has a <code>filename</code> attribute (the original name from the user's computer) and a <code>save(path)</code> method to write it to disk. Werkzeug's <code>secure_filename()</code> sanitises the filename before saving, stripping directory separators and dangerous characters.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#doc2">
+        How does PyPDF2 extract text from a PDF?
+      </button>
+    </h2>
+    <div id="doc2" class="accordion-collapse collapse" data-bs-parent="#acc-docs">
+      <div class="accordion-body">
+        <span class="ans-badge teal">PDF Parsing</span>
+        PyPDF2 reads the PDF's internal structure and extracts the text layer page by page. PDFs store text as a series of drawing instructions — PyPDF2 reconstructs readable text from these. In <code>parse_pdf()</code>, <code>PdfReader(f)</code> opens the file, <code>reader.pages</code> iterates over pages, and <code>page.extract_text()</code> returns the text for each page. Pages are joined with newlines. <strong>Limitation:</strong> scanned PDFs (images of text with no text layer) return empty strings — they would require OCR (Optical Character Recognition) which is not implemented in this POC.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#doc3">
+        How does python-docx extract text from Word documents?
+      </button>
+    </h2>
+    <div id="doc3" class="accordion-collapse collapse" data-bs-parent="#acc-docs">
+      <div class="accordion-body">
+        <span class="ans-badge teal">DOCX Parsing</span>
+        A <code>.docx</code> file is a ZIP archive containing XML files. <code>python-docx</code> unzips it and parses the XML to expose a Python object model. <code>Document(file_path)</code> loads the file, <code>doc.paragraphs</code> returns all paragraph objects, and <code>p.text</code> gets the plain text of each paragraph. In <code>parse_docx()</code>, empty paragraphs are filtered out before joining with newlines. <strong>Limitation:</strong> text inside tables, text boxes, headers, and footers is not extracted in this implementation — a production version would need to handle these.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#doc4">
+        Why is secure_filename() essential for file uploads?
+      </button>
+    </h2>
+    <div id="doc4" class="accordion-collapse collapse" data-bs-parent="#acc-docs">
+      <div class="accordion-body">
+        <span class="ans-badge orange">Security</span>
+        Without <code>secure_filename()</code>, a malicious user could upload a file named <code>../../../etc/cron.d/malicious</code>. When the server does <code>os.path.join(UPLOAD_FOLDER, filename)</code>, the <code>../</code> sequences would navigate out of the upload directory and write the file anywhere on the filesystem. Werkzeug's <code>secure_filename()</code> strips all directory separators, leading dots, and other dangerous characters — <code>../../../etc/cron.d/malicious</code> becomes <code>malicious</code>, safely contained in the uploads folder.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CATEGORY 6 — SSE (Server-Sent Events)
+     ══════════════════════════════════════════════════════════════ -->
+<div class="faq-category">📡 Server-Sent Events (SSE) <span class="cat-count">4</span><div class="faq-cat-line"></div></div>
+
+<div class="accordion" id="acc-sse">
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#s1">
+        What is SSE and why use it instead of WebSockets?
+      </button>
+    </h2>
+    <div id="s1" class="accordion-collapse collapse" data-bs-parent="#acc-sse">
+      <div class="accordion-body">
+        <span class="ans-badge blue">SSE</span>
+        Server-Sent Events (SSE) is a one-way streaming protocol — the server pushes events to the browser over a persistent HTTP connection. The browser uses the built-in <code>EventSource</code> API to listen. WebSockets are bidirectional (client and server can both send). For this app's use cases — streaming pipeline progress and LLM tokens — the client never needs to send data mid-stream. SSE is simpler to implement in Flask (just return a generator wrapped in a Response), requires no special server setup, and automatically reconnects on disconnect.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#s2">
+        What does the SSE event format look like?
+      </button>
+    </h2>
+    <div id="s2" class="accordion-collapse collapse" data-bs-parent="#acc-sse">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Format</span>
+        SSE events are plain text with a specific format. Each event has optional fields separated by newlines, terminated by a blank line:
+        <div class="faq-highlight blue">
+          <code>event: answer</code><br>
+          <code>data: Here is the first token</code><br>
+          <code>&nbsp;</code><br>
+          <code>event: done</code><br>
+          <code>data: </code>
+        </div>
+        The <code>event:</code> field names the event type (listened to with <code>source.addEventListener("answer", ...)</code>). The <code>data:</code> field contains the payload. A blank line terminates the event. Literal newlines in data must be escaped — this app uses <code>text.replace("\n", "\\n")</code> to avoid accidentally splitting one SSE event into two.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#s3">
+        What is stream_with_context() and why is it needed?
+      </button>
+    </h2>
+    <div id="s3" class="accordion-collapse collapse" data-bs-parent="#acc-sse">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Flask Streaming</span>
+        Flask tears down the request context (which provides <code>current_app</code>, <code>session</code>, <code>request</code>) after the route function returns. When streaming, the route function returns immediately — but the generator keeps yielding values for several seconds. Without <code>stream_with_context()</code>, the generator would lose access to <code>current_app.config</code> and raise RuntimeError on the second yield. Wrapping the generator preserves the request context for the entire duration of the stream. This is why config values are also captured into local variables <em>before</em> the generator starts.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#s4">
+        What are the Cache-Control and X-Accel-Buffering headers for?
+      </button>
+    </h2>
+    <div id="s4" class="accordion-collapse collapse" data-bs-parent="#acc-sse">
+      <div class="accordion-body">
+        <span class="ans-badge blue">Headers</span>
+        <strong><code>Cache-Control: no-cache</code></strong> tells the browser and any intermediate proxy (CDN, load balancer) not to cache the SSE response. Without it, a proxy might buffer the entire stream and deliver it all at once when the request completes — defeating the purpose of streaming. <strong><code>X-Accel-Buffering: no</code></strong> is a nginx-specific header that tells nginx to disable its own response buffering for this connection. Without it, nginx holds all SSE events in memory and flushes them together, breaking the live progress display. Both headers are required for reliable streaming behind a reverse proxy.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     CATEGORY 7 — Logging
+     ══════════════════════════════════════════════════════════════ -->
+<div class="faq-category">📋 Logging &amp; Observability <span class="cat-count">3</span><div class="faq-cat-line"></div></div>
+
+<div class="accordion" id="acc-log">
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#l1">
+        What is structured logging and why does it matter?
+      </button>
+    </h2>
+    <div id="l1" class="accordion-collapse collapse" data-bs-parent="#acc-log">
+      <div class="accordion-body">
+        <span class="ans-badge teal">Logging</span>
+        Structured logging formats log messages so that key-value fields can be extracted programmatically. This app uses the pattern <code>COMPONENT | EVENT_TYPE | key=value key=value</code> — for example: <code>CHAT | LLM CALL DONE | user=admin.rag model=claude-sonnet-4-5 answer_words=244 llm_ms=14790</code>. This makes it possible to parse logs into structured JSON (<code>log_to_json.py</code>), query by field, feed into dashboards, and set alerts on specific metrics like <code>llm_ms</code> exceeding a threshold.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#l2">
+        What is a RotatingFileHandler and why not just use one big log file?
+      </button>
+    </h2>
+    <div id="l2" class="accordion-collapse collapse" data-bs-parent="#acc-log">
+      <div class="accordion-body">
+        <span class="ans-badge teal">Log Rotation</span>
+        <code>RotatingFileHandler(maxBytes=5MB, backupCount=5)</code> writes to <code>rag_explainer.log</code> until it reaches 5MB, then renames it to <code>rag_explainer.log.1</code> and starts a new file. It keeps at most 5 backup files, so the total maximum disk usage is 30MB. Without rotation, a production app could fill the disk over days or weeks with a single growing log file. The file handler captures DEBUG+ (all levels) while the console handler only shows INFO+, giving full detail for file-based debugging without cluttering the terminal.
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#l3">
+        Why are third-party loggers silenced?
+      </button>
+    </h2>
+    <div id="l3" class="accordion-collapse collapse" data-bs-parent="#acc-log">
+      <div class="accordion-body">
+        <span class="ans-badge teal">Noise Reduction</span>
+        Without silencing, a single RAG query generates hundreds of log lines from third-party libraries: <code>sentence_transformers</code> logs model loading details, <code>chromadb</code> logs every ANN index operation, <code>httpx</code> logs every HTTP header sent to Anthropic (including the full 14,000-character prompt), and <code>werkzeug</code> logs every HTTP request. Setting these to <code>WARNING</code> means only errors from these libraries appear in the log. The structured <code>rag_explainer.*</code> log entries — which carry the useful operational metrics — are no longer buried under library noise.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div style="height:2rem;"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterFAQ(query) {
+  const q = query.toLowerCase().trim();
+  document.querySelectorAll('.accordion-item').forEach(item => {
+    const text = item.textContent.toLowerCase();
+    item.style.display = (!q || text.includes(q)) ? '' : 'none';
+  });
+  // Show/hide category headings based on whether any items are visible beneath them
+  document.querySelectorAll('.faq-category').forEach(heading => {
+    let accordion = heading.nextElementSibling;
+    const anyVisible = Array.from(accordion.querySelectorAll('.accordion-item'))
+                            .some(i => i.style.display !== 'none');
+    heading.style.display = anyVisible ? '' : 'none';
+    accordion.style.display = anyVisible ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

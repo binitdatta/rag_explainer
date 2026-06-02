@@ -1,0 +1,476 @@
+{% extends "base.html" %}
+{% block title %}Home — RAG Explained{% endblock %}
+
+{% block head_extra %}
+<style>
+/* ── Hero ─────────────────────────────────────────────────────── */
+.hero-banner {
+  background: linear-gradient(135deg,#0d47a1 0%,#1976d2 55%,#00acc1 100%);
+  border-radius: 20px;
+  padding: 3rem 2.5rem;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 2.5rem;
+}
+.hero-banner::before {
+  content:'';
+  position:absolute; inset:0;
+  background: radial-gradient(circle at 80% 50%, rgba(255,255,255,.08) 0%, transparent 60%);
+}
+.hero-banner h1 { font-size:2.4rem; font-weight:800; letter-spacing:-1px; }
+.hero-banner p  { font-size:1.05rem; opacity:.88; max-width:620px; }
+.hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600;
+  margin-bottom:1rem;
+}
+
+/* ── Concept cards ────────────────────────────────────────────── */
+.concept-card {
+  border-radius:16px;
+  border:1px solid var(--rag-border);
+  background:#fff;
+  padding:1.5rem;
+  height:100%;
+  transition: transform .2s, box-shadow .2s;
+  position:relative; overflow:hidden;
+}
+.concept-card::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:4px;
+  background: linear-gradient(to right, var(--rag-primary), var(--rag-accent));
+}
+.concept-card:hover { transform:translateY(-4px); box-shadow:0 8px 28px rgba(21,101,192,.14); }
+.concept-icon {
+  width:52px; height:52px;
+  border-radius:14px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.5rem;
+  margin-bottom:1rem;
+}
+.concept-card h5 { font-weight:700; font-size:1rem; color:var(--rag-text); }
+.concept-card p  { font-size:.88rem; color:#546e7a; line-height:1.65; margin:0; }
+
+/* ── Open book comparison ─────────────────────────────────────── */
+.compare-table th { background:var(--rag-surface-2); color:var(--rag-text); font-weight:700; }
+.compare-table td { font-size:.88rem; vertical-align:middle; }
+.compare-badge-rag  { background:#e3f2fd; color:#1565c0; border-radius:8px; padding:2px 8px; font-weight:600; font-size:.8rem; }
+.compare-badge-ob   { background:#fff3e0; color:#e65100; border-radius:8px; padding:2px 8px; font-weight:600; font-size:.8rem; }
+
+/* ── Architecture diagram container ──────────────────────────── */
+.arch-diagram-container {
+  background:#f8faff;
+  border:1px solid var(--rag-border);
+  border-radius:16px;
+  padding:1.5rem;
+  text-align:center;
+}
+.arch-diagram-container svg { max-width:100%; height:auto; }
+
+/* ── Flow steps ───────────────────────────────────────────────── */
+.flow-step {
+  display:flex; align-items:flex-start; gap:1rem;
+  padding:1rem 0;
+  border-bottom:1px dashed var(--rag-border);
+}
+.flow-step:last-child { border-bottom:none; }
+.flow-num {
+  width:32px; height:32px; min-width:32px;
+  border-radius:50%;
+  background:var(--rag-primary);
+  color:#fff; font-weight:800; font-size:.85rem;
+  display:flex; align-items:center; justify-content:center;
+}
+.flow-step h6 { font-weight:700; font-size:.92rem; color:var(--rag-text); margin:0 0 .25rem; }
+.flow-step p  { font-size:.83rem; color:#546e7a; margin:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Hero ──────────────────────────────────────────────────────────────── -->
+<div class="hero-banner">
+  <div class="hero-badge"><i class="bi bi-mortarboard-fill"></i> RAG Intelligence POC</div>
+  <h1>Retrieval-Augmented Generation</h1>
+  <p>A deep-dive into how modern AI answers questions from your own documents — grounded, accurate, and explainable.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<!-- ── What is RAG ────────────────────────────────────────────────────────── -->
+<div class="rag-card mb-4">
+  <div class="rag-card-header">
+    <div class="rag-card-icon"><i class="bi bi-lightbulb-fill"></i></div>
+    <div>
+      <p class="rag-card-title">What is RAG?</p>
+      <p class="rag-card-sub">The core concept explained</p>
+    </div>
+  </div>
+  <hr class="rag-divider" />
+  <p>
+    <strong>Retrieval-Augmented Generation (RAG)</strong> is an AI architecture that combines a <em>retrieval system</em>
+    (a semantic search over your documents) with a <em>generative language model</em> (LLM). Instead of the LLM relying
+    solely on its training data, RAG first searches your private document corpus for the most relevant passages, then
+    feeds those passages as context into the LLM's prompt. The result: answers that are grounded in <em>your</em> data,
+    up-to-date, and auditable.
+  </p>
+  <div class="row g-3 mt-1">
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num">1</div>
+        <div>
+          <h6>User asks a question</h6>
+          <p>A natural-language query is submitted.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num">2</div>
+        <div>
+          <h6>Retriever finds context</h6>
+          <p>Semantic search finds the top-k relevant document chunks from the vector database.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="flow-step">
+        <div class="flow-num">3</div>
+        <div>
+          <h6>LLM generates answer</h6>
+          <p>The retrieved passages + question are sent to the LLM, which synthesises a grounded answer.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 5 Core Concepts ────────────────────────────────────────────────────── -->
+<h2 class="section-heading mb-1">Core <span>Concepts</span></h2>
+<hr class="rag-divider" />
+
+<div class="row g-3 mb-4">
+
+  <!-- Chunking -->
+  <div class="col-md-6 col-lg-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#e3f2fd;">✂️</div>
+      <h5>1. Chunking</h5>
+      <p>
+        Long documents are split into smaller, overlapping <strong>chunks</strong> (typically 300–600 words).
+        Chunking ensures that each vector represents a coherent unit of meaning — not a page of unrelated content.
+        Overlap between consecutive chunks prevents key context from being severed at boundaries.
+      </p>
+      <div class="mt-2 p-2 rounded" style="background:#f0f4ff;font-size:.78rem;font-family:'JetBrains Mono',monospace;color:#1565c0;">
+        chunk_size = 500 words &nbsp;|&nbsp; overlap = 80 words
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedding -->
+  <div class="col-md-6 col-lg-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#e8f5e9;">🧠</div>
+      <h5>2. Embedding</h5>
+      <p>
+        An <strong>embedding model</strong> converts each text chunk into a dense numeric vector (e.g., 384 dimensions).
+        Semantically similar texts produce <em>geometrically close</em> vectors — this is the magic that lets cosine
+        similarity find relevant passages even when exact keywords don't match.
+      </p>
+      <div class="mt-2 p-2 rounded" style="background:#f0f4ff;font-size:.78rem;font-family:'JetBrains Mono',monospace;color:#2e7d32;">
+        Model: all-MiniLM-L6-v2 &nbsp;|&nbsp; dim: 384
+      </div>
+    </div>
+  </div>
+
+  <!-- Vector Database -->
+  <div class="col-md-6 col-lg-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#fff3e0;">🗄️</div>
+      <h5>3. Vector Database</h5>
+      <p>
+        A <strong>vector database</strong> (e.g., ChromaDB, Pinecone, Weaviate) stores the chunk embeddings alongside
+        metadata. It supports <em>Approximate Nearest Neighbour (ANN)</em> queries: given a query vector, return the
+        top-k closest document vectors in milliseconds, even over millions of records.
+      </p>
+      <div class="mt-2 p-2 rounded" style="background:#f0f4ff;font-size:.78rem;font-family:'JetBrains Mono',monospace;color:#e65100;">
+        Store: ChromaDB (local) &nbsp;|&nbsp; metric: cosine
+      </div>
+    </div>
+  </div>
+
+  <!-- LLM invocation -->
+  <div class="col-md-6 col-lg-4">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#fce4ec;">🤖</div>
+      <h5>4. LLM Invocation</h5>
+      <p>
+        The retrieved chunks are injected into the LLM's <strong>context window</strong> as a system or user prompt.
+        The LLM is instructed to answer <em>only</em> from the provided context. This grounds the response, reduces
+        hallucination, and gives the answer an auditable provenance (you can show which chunk was used).
+      </p>
+      <div class="mt-2 p-2 rounded" style="background:#f0f4ff;font-size:.78rem;font-family:'JetBrains Mono',monospace;color:#c62828;">
+        LLM: Anthropic Claude (Sonnet) &nbsp;|&nbsp; top_k: 5
+      </div>
+    </div>
+  </div>
+
+  <!-- RAG pipeline flow -->
+  <div class="col-md-6 col-lg-8">
+    <div class="concept-card">
+      <div class="concept-icon" style="background:#ede7f6;">🔄</div>
+      <h5>5. The Complete Pipeline</h5>
+      <div class="row g-2 mt-1">
+        <div class="col-6">
+          <div class="flow-step">
+            <div class="flow-num" style="background:#7b1fa2;font-size:.75rem;">IN</div>
+            <div><h6>Ingestion Time</h6><p>Parse → Chunk → Embed → Store in ChromaDB</p></div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num" style="background:#00695c;font-size:.75rem;">Q</div>
+            <div><h6>Query Time</h6><p>Embed query → ANN search → Retrieve top-k chunks</p></div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="flow-step">
+            <div class="flow-num" style="background:#c62828;font-size:.75rem;">G</div>
+            <div><h6>Generation</h6><p>Prompt = system + context chunks + user question → LLM → Answer</p></div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num" style="background:#1565c0;font-size:.75rem;">✓</div>
+            <div><h6>Grounded Answer</h6><p>Response is sourced from <em>your</em> documents, not training data</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Architecture Diagram ───────────────────────────────────────────────── -->
+<h2 class="section-heading mb-1">Architecture <span>Diagram</span></h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="arch-diagram-container">
+    <!-- Inline SVG Architecture Diagram -->
+    <svg viewBox="0 0 900 520" xmlns="http://www.w3.org/2000/svg" font-family="Plus Jakarta Sans, sans-serif">
+      <defs>
+        <marker id="arr" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#1565c0"/>
+        </marker>
+        <marker id="arr-g" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#2e7d32"/>
+        </marker>
+        <marker id="arr-o" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0,10 3.5,0 7" fill="#e65100"/>
+        </marker>
+        <linearGradient id="hdr" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0d47a1"/>
+          <stop offset="100%" stop-color="#00acc1"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Background -->
+      <rect width="900" height="520" rx="16" fill="#f8faff"/>
+
+      <!-- Title bar -->
+      <rect width="900" height="48" rx="16" fill="url(#hdr)"/>
+      <rect y="32" width="900" height="16" fill="url(#hdr)"/>
+      <text x="450" y="30" text-anchor="middle" fill="white" font-size="15" font-weight="700">RAG — Retrieval-Augmented Generation Architecture</text>
+
+      <!-- ── INGESTION LANE ──────────────────────────────────────── -->
+      <rect x="18" y="62" width="862" height="190" rx="12" fill="#e3f2fd" stroke="#90caf9" stroke-width="1.5"/>
+      <text x="449" y="85" text-anchor="middle" fill="#0d47a1" font-size="12" font-weight="700">📥  INGESTION PIPELINE  (offline / admin)</text>
+
+      <!-- Doc node -->
+      <rect x="35" y="96" width="120" height="70" rx="10" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+      <text x="95" y="122" text-anchor="middle" font-size="20">📄</text>
+      <text x="95" y="141" text-anchor="middle" fill="#1565c0" font-size="11" font-weight="700">PDF / DOCX</text>
+      <text x="95" y="156" text-anchor="middle" fill="#546e7a" font-size="9">User Document</text>
+
+      <!-- Parser -->
+      <rect x="195" y="96" width="110" height="70" rx="10" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+      <text x="250" y="122" text-anchor="middle" font-size="18">🔍</text>
+      <text x="250" y="141" text-anchor="middle" fill="#1565c0" font-size="11" font-weight="700">Parser</text>
+      <text x="250" y="156" text-anchor="middle" fill="#546e7a" font-size="9">PyPDF2 / python-docx</text>
+
+      <!-- Chunker -->
+      <rect x="345" y="96" width="110" height="70" rx="10" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+      <text x="400" y="122" text-anchor="middle" font-size="18">✂️</text>
+      <text x="400" y="141" text-anchor="middle" fill="#1565c0" font-size="11" font-weight="700">Chunker</text>
+      <text x="400" y="156" text-anchor="middle" fill="#546e7a" font-size="9">500 words / 80 overlap</text>
+
+      <!-- Embedder -->
+      <rect x="495" y="96" width="120" height="70" rx="10" fill="#fff" stroke="#2e7d32" stroke-width="2"/>
+      <text x="555" y="122" text-anchor="middle" font-size="18">🧠</text>
+      <text x="555" y="141" text-anchor="middle" fill="#2e7d32" font-size="11" font-weight="700">Embedding Model</text>
+      <text x="555" y="156" text-anchor="middle" fill="#546e7a" font-size="9">all-MiniLM-L6-v2 (384d)</text>
+
+      <!-- Vector DB -->
+      <rect x="660" y="96" width="120" height="70" rx="10" fill="#fff" stroke="#e65100" stroke-width="2"/>
+      <text x="720" y="122" text-anchor="middle" font-size="18">🗄️</text>
+      <text x="720" y="141" text-anchor="middle" fill="#e65100" font-size="11" font-weight="700">Vector Database</text>
+      <text x="720" y="156" text-anchor="middle" fill="#546e7a" font-size="9">ChromaDB (cosine)</text>
+
+      <!-- Ingestion arrows -->
+      <line x1="155" y1="131" x2="193" y2="131" stroke="#1565c0" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="305" y1="131" x2="343" y2="131" stroke="#1565c0" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="455" y1="131" x2="493" y2="131" stroke="#1565c0" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="615" y1="131" x2="658" y2="131" stroke="#2e7d32" stroke-width="2" marker-end="url(#arr-g)"/>
+
+      <!-- Labels below ingestion -->
+      <text x="174" y="148" text-anchor="middle" fill="#546e7a" font-size="8">raw text</text>
+      <text x="324" y="148" text-anchor="middle" fill="#546e7a" font-size="8">text</text>
+      <text x="474" y="148" text-anchor="middle" fill="#546e7a" font-size="8">chunks</text>
+      <text x="636" y="148" text-anchor="middle" fill="#546e7a" font-size="8">vectors</text>
+
+      <!-- SSE progress note -->
+      <rect x="200" y="178" width="460" height="24" rx="8" fill="#e8f5e9" stroke="#a5d6a7" stroke-width="1"/>
+      <text x="430" y="194" text-anchor="middle" fill="#2e7d32" font-size="10" font-weight="600">⚡ Progress streamed live to browser via SSE (Server-Sent Events)</text>
+
+      <!-- ── QUERY LANE ──────────────────────────────────────────── -->
+      <rect x="18" y="270" width="862" height="210" rx="12" fill="#e8f5e9" stroke="#a5d6a7" stroke-width="1.5"/>
+      <text x="449" y="292" text-anchor="middle" fill="#1b5e20" font-size="12" font-weight="700">💬  QUERY PIPELINE  (real-time / user)</text>
+
+      <!-- User -->
+      <rect x="35" y="305" width="100" height="70" rx="10" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+      <text x="85" y="331" text-anchor="middle" font-size="20">👤</text>
+      <text x="85" y="350" text-anchor="middle" fill="#1565c0" font-size="11" font-weight="700">User</text>
+      <text x="85" y="365" text-anchor="middle" fill="#546e7a" font-size="9">Types question</text>
+
+      <!-- Q Embed -->
+      <rect x="175" y="305" width="120" height="70" rx="10" fill="#fff" stroke="#2e7d32" stroke-width="2"/>
+      <text x="235" y="331" text-anchor="middle" font-size="18">🧠</text>
+      <text x="235" y="350" text-anchor="middle" fill="#2e7d32" font-size="11" font-weight="700">Query Embedder</text>
+      <text x="235" y="365" text-anchor="middle" fill="#546e7a" font-size="9">same model as ingestion</text>
+
+      <!-- ANN Search -->
+      <rect x="340" y="305" width="120" height="70" rx="10" fill="#fff" stroke="#e65100" stroke-width="2"/>
+      <text x="400" y="331" text-anchor="middle" font-size="18">🔎</text>
+      <text x="400" y="350" text-anchor="middle" fill="#e65100" font-size="11" font-weight="700">ANN Search</text>
+      <text x="400" y="365" text-anchor="middle" fill="#546e7a" font-size="9">top-5 nearest vectors</text>
+
+      <!-- Retriever -->
+      <rect x="510" y="305" width="110" height="70" rx="10" fill="#fff" stroke="#6a1b9a" stroke-width="2"/>
+      <text x="565" y="331" text-anchor="middle" font-size="18">📚</text>
+      <text x="565" y="350" text-anchor="middle" fill="#6a1b9a" font-size="11" font-weight="700">Retriever</text>
+      <text x="565" y="365" text-anchor="middle" fill="#546e7a" font-size="9">top-k text chunks</text>
+
+      <!-- LLM -->
+      <rect x="670" y="305" width="120" height="70" rx="10" fill="#fff" stroke="#c62828" stroke-width="2"/>
+      <text x="730" y="331" text-anchor="middle" font-size="18">🤖</text>
+      <text x="730" y="350" text-anchor="middle" fill="#c62828" font-size="11" font-weight="700">LLM (Claude)</text>
+      <text x="730" y="365" text-anchor="middle" fill="#546e7a" font-size="9">context + question → answer</text>
+
+      <!-- Query arrows -->
+      <line x1="135" y1="340" x2="173" y2="340" stroke="#1565c0" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="295" y1="340" x2="338" y2="340" stroke="#2e7d32" stroke-width="2" marker-end="url(#arr-g)"/>
+      <line x1="460" y1="340" x2="508" y2="340" stroke="#e65100" stroke-width="2" marker-end="url(#arr-o)"/>
+      <line x1="620" y1="340" x2="668" y2="340" stroke="#6a1b9a" stroke-width="2" marker-end="url(#arr)"/>
+
+      <!-- Query labels -->
+      <text x="154" y="330" text-anchor="middle" fill="#546e7a" font-size="8">question</text>
+      <text x="317" y="330" text-anchor="middle" fill="#546e7a" font-size="8">q-vector</text>
+      <text x="484" y="330" text-anchor="middle" fill="#546e7a" font-size="8">ids</text>
+      <text x="644" y="330" text-anchor="middle" fill="#546e7a" font-size="8">chunks</text>
+
+      <!-- VectorDB ↔ ANN vertical link -->
+      <line x1="720" y1="166" x2="720" y2="205" stroke="#e65100" stroke-width="1.5" stroke-dasharray="4"/>
+      <line x1="720" y1="205" x2="400" y2="205" stroke="#e65100" stroke-width="1.5" stroke-dasharray="4"/>
+      <line x1="400" y1="205" x2="400" y2="303" stroke="#e65100" stroke-width="1.5" stroke-dasharray="4" marker-end="url(#arr-o)"/>
+      <text x="540" y="200" text-anchor="middle" fill="#e65100" font-size="9">shared vector index</text>
+
+      <!-- Answer back to user -->
+      <path d="M 730 375 Q 730 420 85 420 L 85 378" stroke="#c62828" stroke-width="2" fill="none" stroke-dasharray="5,3" marker-end="url(#arr)"/>
+      <text x="430" y="438" text-anchor="middle" fill="#c62828" font-size="10" font-weight="600">📨  Grounded answer streamed back to user</text>
+
+      <!-- Legend -->
+      <rect x="18" y="490" width="862" height="22" rx="8" fill="#e8eeff"/>
+      <text x="449" y="505" text-anchor="middle" fill="#1565c0" font-size="9.5">
+        🔵 Text flow   🟢 Embedding   🟠 Vector ops   🟣 Retrieval   🔴 LLM generation   ⚡ SSE streaming
+      </text>
+    </svg>
+    <p class="text-muted mt-2 mb-0" style="font-size:.8rem;">
+      <i class="bi bi-info-circle me-1"></i>
+      The <strong>ingestion pipeline</strong> (top) runs once per document. The <strong>query pipeline</strong> (bottom) runs on every chat message.
+    </p>
+  </div>
+</div>
+
+<!-- ── RAG vs Open Book Comparison ───────────────────────────────────────── -->
+<h2 class="section-heading mb-1">RAG vs. <span>Open-Book Exam</span></h2>
+<hr class="rag-divider" />
+
+<div class="rag-card mb-4">
+  <div class="row align-items-start">
+    <div class="col-lg-5 mb-3 mb-lg-0">
+      <p>
+        The best analogy for RAG is an <strong>open-book exam</strong>. In a closed-book exam (classic LLM), the student
+        must rely entirely on what they memorised during training — limited, frozen, and potentially outdated. In an
+        open-book exam (RAG), the student can consult reference materials, but still needs the <em>intelligence</em>
+        to find and synthesise the right answer. RAG gives the LLM its own "open book."
+      </p>
+      <div class="p-3 rounded-3" style="background:var(--rag-surface-2);border-left:4px solid var(--rag-primary);">
+        <strong>Key insight:</strong> The LLM's intelligence (reasoning, language) is unchanged. RAG simply gives it
+        access to the right facts at query time.
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <table class="table table-bordered compare-table mb-0">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th><span class="compare-badge-rag">RAG (Open Book)</span></th>
+            <th><span class="compare-badge-ob">Classic LLM (Closed Book)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Knowledge source</strong></td>
+            <td>Your indexed documents</td>
+            <td>Training corpus (frozen)</td>
+          </tr>
+          <tr>
+            <td><strong>Freshness</strong></td>
+            <td>Updated whenever you upload</td>
+            <td>Static until model retrained</td>
+          </tr>
+          <tr>
+            <td><strong>Private data</strong></td>
+            <td>✅ Full support</td>
+            <td>❌ Not possible</td>
+          </tr>
+          <tr>
+            <td><strong>Hallucination risk</strong></td>
+            <td>Low (grounded in source text)</td>
+            <td>High (no factual anchor)</td>
+          </tr>
+          <tr>
+            <td><strong>Auditability</strong></td>
+            <td>✅ Show source passages</td>
+            <td>❌ Black box</td>
+          </tr>
+          <tr>
+            <td><strong>Exam analogy</strong></td>
+            <td>Open-book with indexed notes</td>
+            <td>Closed-book from memory</td>
+          </tr>
+          <tr>
+            <td><strong>Cost</strong></td>
+            <td>Retrieval + LLM tokens</td>
+            <td>Full fine-tune or LLM tokens</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

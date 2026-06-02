@@ -230,6 +230,11 @@
             <i class="bi bi-diagram-3"></i>App Guide
           </a>
         </li>
+      <li class="nav-item">
+          <a class="nav-link {% if request.endpoint=='faq.index' %}active{% endif %}" href="/faq">
+            <i class="bi bi-question-circle"></i>FAQ
+          </a>
+      </li>
         {% if 'rag-admin' in roles %}
         <li class="nav-item">
           <a class="nav-link {% if request.blueprint=='admin' %}active{% endif %}" href="/admin/">
