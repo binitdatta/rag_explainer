@@ -5,11 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}RAG Explainer{% endblock %} — RAG Intelligence</title>
 
-  <!-- Bootstrap 5 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <!-- Bootstrap Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-  <!-- Google Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
   <style>
@@ -28,35 +25,26 @@
       --rag-text-muted:  #5c6bc0;
       --rag-sidebar-w:   260px;
     }
-
     *, *::before, *::after { box-sizing: border-box; }
-
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;
       background: var(--rag-surface);
       color: #212121;
       min-height: 100vh;
     }
-
-    /* ── Top navbar ──────────────────────────────────────────────────── */
     .rag-navbar {
       background: linear-gradient(135deg, var(--rag-primary-d) 0%, var(--rag-primary) 60%, var(--rag-accent) 100%);
       box-shadow: 0 2px 16px rgba(21,101,192,.35);
       padding: .6rem 1.5rem;
     }
     .rag-navbar .navbar-brand {
-      font-weight: 800;
-      font-size: 1.3rem;
-      color: #fff !important;
-      letter-spacing: -.5px;
+      font-weight: 800; font-size: 1.3rem;
+      color: #fff !important; letter-spacing: -.5px;
     }
     .rag-navbar .brand-dot {
-      display: inline-block;
-      width: 10px; height: 10px;
-      border-radius: 50%;
-      background: var(--rag-accent);
-      margin-left: 4px;
-      vertical-align: middle;
+      display: inline-block; width: 10px; height: 10px;
+      border-radius: 50%; background: var(--rag-accent);
+      margin-left: 4px; vertical-align: middle;
       animation: pulse-dot 2s ease-in-out infinite;
     }
     @keyframes pulse-dot {
@@ -65,10 +53,8 @@
     }
     .rag-navbar .nav-link {
       color: rgba(255,255,255,.85) !important;
-      font-weight: 500;
-      font-size: .9rem;
-      border-radius: 6px;
-      padding: .35rem .75rem !important;
+      font-weight: 500; font-size: .9rem;
+      border-radius: 6px; padding: .35rem .75rem !important;
       transition: background .2s, color .2s;
     }
     .rag-navbar .nav-link:hover,
@@ -80,122 +66,62 @@
     .user-badge {
       background: rgba(255,255,255,.18);
       border: 1px solid rgba(255,255,255,.3);
-      color: #fff;
-      border-radius: 20px;
-      padding: .25rem .8rem;
-      font-size: .82rem;
-      font-weight: 600;
+      color: #fff; border-radius: 20px;
+      padding: .25rem .8rem; font-size: .82rem; font-weight: 600;
     }
     .role-pill {
-      display: inline-block;
-      background: var(--rag-accent);
-      color: #fff;
-      border-radius: 12px;
-      padding: .15rem .55rem;
-      font-size: .72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .5px;
-      margin-left: 4px;
+      display: inline-block; background: var(--rag-accent);
+      color: #fff; border-radius: 12px;
+      padding: .15rem .55rem; font-size: .72rem;
+      font-weight: 700; text-transform: uppercase;
+      letter-spacing: .5px; margin-left: 4px;
     }
-
-    /* ── Main layout ─────────────────────────────────────────────────── */
-    .rag-main {
-      padding: 2rem 1.5rem;
-      max-width: 1400px;
-      margin: 0 auto;
-    }
-
-    /* ── Cards ───────────────────────────────────────────────────────── */
+    .rag-main { padding: 2rem 1.5rem; max-width: 1400px; margin: 0 auto; }
     .rag-card {
-      background: #fff;
-      border: 1px solid var(--rag-border);
-      border-radius: 16px;
-      box-shadow: 0 2px 12px rgba(21,101,192,.08);
-      padding: 1.75rem;
-      transition: box-shadow .25s, transform .2s;
+      background: #fff; border: 1px solid var(--rag-border);
+      border-radius: 16px; box-shadow: 0 2px 12px rgba(21,101,192,.08);
+      padding: 1.75rem; transition: box-shadow .25s, transform .2s;
     }
     .rag-card:hover { box-shadow: 0 6px 24px rgba(21,101,192,.14); }
-    .rag-card-header {
-      display: flex; align-items: center; gap: .75rem;
-      margin-bottom: 1.25rem;
-    }
+    .rag-card-header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.25rem; }
     .rag-card-icon {
-      width: 44px; height: 44px;
-      background: var(--rag-surface);
-      border: 2px solid var(--rag-border);
-      border-radius: 12px;
+      width: 44px; height: 44px; background: var(--rag-surface);
+      border: 2px solid var(--rag-border); border-radius: 12px;
       display: flex; align-items: center; justify-content: center;
-      font-size: 1.3rem; color: var(--rag-primary);
-      flex-shrink: 0;
+      font-size: 1.3rem; color: var(--rag-primary); flex-shrink: 0;
     }
-    .rag-card-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--rag-text);
-      margin: 0;
-    }
-    .rag-card-sub {
-      font-size: .8rem;
-      color: var(--rag-text-muted);
-      margin: 0;
-    }
-
-    /* ── Section heading ─────────────────────────────────────────────── */
-    .section-heading {
-      font-size: 1.6rem;
-      font-weight: 800;
-      color: var(--rag-text);
-      letter-spacing: -.5px;
-    }
+    .rag-card-title { font-size: 1.05rem; font-weight: 700; color: var(--rag-text); margin: 0; }
+    .rag-card-sub   { font-size: .8rem; color: var(--rag-text-muted); margin: 0; }
+    .section-heading { font-size: 1.6rem; font-weight: 800; color: var(--rag-text); letter-spacing: -.5px; }
     .section-heading span { color: var(--rag-primary-lt); }
-
-    /* ── Divider ─────────────────────────────────────────────────────── */
     .rag-divider {
-      border: none;
-      height: 2px;
+      border: none; height: 2px;
       background: linear-gradient(to right, var(--rag-primary), transparent);
-      margin: .5rem 0 1.5rem;
-      border-radius: 2px;
+      margin: .5rem 0 1.5rem; border-radius: 2px;
     }
-
-    /* ── Btn primary ─────────────────────────────────────────────────── */
     .btn-rag {
       background: linear-gradient(135deg, var(--rag-primary), var(--rag-primary-lt));
-      border: none;
-      color: #fff;
-      font-weight: 600;
-      border-radius: 10px;
+      border: none; color: #fff; font-weight: 600; border-radius: 10px;
       padding: .55rem 1.4rem;
       transition: opacity .2s, transform .15s, box-shadow .2s;
       box-shadow: 0 2px 8px rgba(21,101,192,.3);
     }
-    .btn-rag:hover {
-      opacity: .92; color: #fff;
-      transform: translateY(-1px);
-      box-shadow: 0 4px 14px rgba(21,101,192,.4);
-    }
+    .btn-rag:hover { opacity: .92; color: #fff; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(21,101,192,.4); }
     .btn-rag:active { transform: translateY(0); }
-
-    /* ── Code / mono ─────────────────────────────────────────────────── */
-    code, .mono {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: .85em;
-    }
-
-    /* ── Toast container ─────────────────────────────────────────────── */
-    #toast-container {
-      position: fixed; top: 1rem; right: 1rem; z-index: 9999;
-    }
-
-    /* ── Footer ──────────────────────────────────────────────────────── */
+    code, .mono { font-family: 'JetBrains Mono', monospace; font-size: .85em; }
+    #toast-container { position: fixed; top: 1rem; right: 1rem; z-index: 9999; }
     .rag-footer {
-      text-align: center;
-      padding: 1.5rem;
-      font-size: .8rem;
-      color: var(--rag-text-muted);
-      border-top: 1px solid var(--rag-border);
-      margin-top: 3rem;
+      text-align: center; padding: 1.5rem; font-size: .8rem;
+      color: var(--rag-text-muted); border-top: 1px solid var(--rag-border); margin-top: 3rem;
+    }
+    /* ── Source Code dropdown ─────────────────────────────────────── */
+    .dropdown-item:hover, .dropdown-item:focus {
+      background: rgba(255,255,255,.12) !important;
+      color: #fff !important;
+    }
+    .dropdown-item.active {
+      background: rgba(255,255,255,.2) !important;
+      color: #fff !important;
     }
   </style>
 
@@ -209,46 +135,113 @@
     <a class="navbar-brand" href="/">
       <i class="bi bi-cpu-fill me-1"></i>RAG Explainer<span class="brand-dot"></span>
     </a>
-    <button class="navbar-toggler border-0 text-white" type="button" data-bs-toggle="collapse" data-bs-target="#navMain">
+    <button class="navbar-toggler border-0 text-white" type="button"
+            data-bs-toggle="collapse" data-bs-target="#navMain">
       <i class="bi bi-list fs-4"></i>
     </button>
 
     <div class="collapse navbar-collapse" id="navMain">
       <ul class="navbar-nav me-auto gap-1">
+
+        <!-- Home -->
         <li class="nav-item">
           <a class="nav-link {% if request.endpoint=='home.index' %}active{% endif %}" href="/">
             <i class="bi bi-house-door"></i>Home
           </a>
         </li>
-      <li class="nav-item">
+
+        <!-- IAM Guide -->
+        <li class="nav-item">
           <a class="nav-link {% if request.endpoint=='iam.index' %}active{% endif %}" href="/iam">
             <i class="bi bi-shield-lock"></i>IAM Guide
           </a>
-      </li>
-      <li class="nav-item">
+        </li>
+
+        <!-- App Guide -->
+        <li class="nav-item">
           <a class="nav-link {% if request.endpoint=='app_explained.index' %}active{% endif %}" href="/app-explained">
             <i class="bi bi-diagram-3"></i>App Guide
           </a>
         </li>
-      <li class="nav-item">
+
+        <!-- Source Code dropdown -->
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle {% if request.endpoint in ['auth_explained.index','rag_explained.index','admin_explained.index','chat_explained.index'] %}active{% endif %}"
+             href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-code-slash"></i>Source Code
+          </a>
+          <ul class="dropdown-menu dropdown-menu-dark"
+              style="background:#1a1f2e;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:.5rem;min-width:210px;">
+            <li>
+              <span style="font-size:.68rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+                           color:rgba(255,255,255,.4);padding:.4rem .75rem;display:block;">
+                Services
+              </span>
+            </li>
+            <li>
+              <a class="dropdown-item rounded-2 {% if request.endpoint=='auth_explained.index' %}active{% endif %}"
+                 href="/auth-explained"
+                 style="font-size:.85rem;font-weight:500;padding:.45rem .75rem;color:rgba(255,255,255,.85);">
+                <i class="bi bi-shield-lock me-2" style="color:#ab47bc;"></i>auth_service.py
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item rounded-2 {% if request.endpoint=='rag_explained.index' %}active{% endif %}"
+                 href="/rag-explained"
+                 style="font-size:.85rem;font-weight:500;padding:.45rem .75rem;color:rgba(255,255,255,.85);">
+                <i class="bi bi-cpu me-2" style="color:#66bb6a;"></i>rag_service.py
+              </a>
+            </li>
+            <li><hr class="dropdown-divider" style="border-color:rgba(255,255,255,.1);margin:.35rem .5rem;"></li>
+            <li>
+              <span style="font-size:.68rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+                           color:rgba(255,255,255,.4);padding:.4rem .75rem;display:block;">
+                Routes
+              </span>
+            </li>
+            <li>
+              <a class="dropdown-item rounded-2 {% if request.endpoint=='admin_explained.index' %}active{% endif %}"
+                 href="/admin-explained"
+                 style="font-size:.85rem;font-weight:500;padding:.45rem .75rem;color:rgba(255,255,255,.85);">
+                <i class="bi bi-cloud-upload me-2" style="color:#ffa726;"></i>admin.py
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item rounded-2 {% if request.endpoint=='chat_explained.index' %}active{% endif %}"
+                 href="/chat-explained"
+                 style="font-size:.85rem;font-weight:500;padding:.45rem .75rem;color:rgba(255,255,255,.85);">
+                <i class="bi bi-chat-dots me-2" style="color:#42a5f5;"></i>chat.py
+              </a>
+            </li>
+          </ul>
+        </li>
+
+        <!-- FAQ -->
+        <li class="nav-item">
           <a class="nav-link {% if request.endpoint=='faq.index' %}active{% endif %}" href="/faq">
             <i class="bi bi-question-circle"></i>FAQ
           </a>
-      </li>
+        </li>
+
+        <!-- Document Admin — rag-admin only -->
         {% if 'rag-admin' in roles %}
         <li class="nav-item">
           <a class="nav-link {% if request.blueprint=='admin' %}active{% endif %}" href="/admin/">
-            <i class="bi bi-cloud-upload"></i>Document Admin
+            <i class="bi bi-cloud-upload"></i>Doc Admin
           </a>
         </li>
         {% endif %}
+
+        <!-- RAG Chat -->
         <li class="nav-item">
           <a class="nav-link {% if request.blueprint=='chat' %}active{% endif %}" href="/chat/">
             <i class="bi bi-chat-dots"></i>RAG Chat
           </a>
         </li>
+
       </ul>
 
+      <!-- User badge + logout — appears ONCE on the right -->
       <div class="d-flex align-items-center gap-2">
         {% if user %}
         <span class="user-badge">
@@ -257,12 +250,13 @@
             <span class="role-pill">{{ r }}</span>
           {% endfor %}
         </span>
-        <a href="/auth/logout" class="btn btn-sm" style="background:rgba(255,255,255,.18);color:#fff;border-radius:8px;font-weight:600;">
+        <a href="/auth/logout" class="btn btn-sm"
+           style="background:rgba(255,255,255,.18);color:#fff;border-radius:8px;font-weight:600;">
           <i class="bi bi-box-arrow-right me-1"></i>Logout
         </a>
         {% endif %}
       </div>
-    </div>
+    </div><!-- end #navMain -->
   </div>
 </nav>
 
@@ -276,7 +270,6 @@
   RAG Explainer POC &mdash; Powered by Sentence Transformers · ChromaDB · Anthropic Claude · Keycloak 26
 </footer>
 
-<!-- ── Toast container ─────────────────────────────────────────────────── -->
 <div id="toast-container"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -289,7 +282,8 @@ function showToast(msg, type='info') {
   div.style.borderRadius = '10px';
   div.style.minWidth = '280px';
   div.innerHTML = `<div class="d-flex"><div class="toast-body fw-500">${msg}</div>
-    <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.toast').remove()"></button></div>`;
+    <button type="button" class="btn-close btn-close-white me-2 m-auto"
+            onclick="this.closest('.toast').remove()"></button></div>`;
   document.getElementById('toast-container').appendChild(div);
   setTimeout(()=>div.remove(), 5000);
 }

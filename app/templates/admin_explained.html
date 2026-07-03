@@ -1,0 +1,538 @@
+{% extends "base.html" %}
+{% block title %}admin.py — Deep Dive{% endblock %}
+
+{% block head_extra %}
+<style>
+.admin-hero {
+  background: linear-gradient(135deg, #bf360c 0%, #e65100 35%, #f57c00 70%, #1565c0 100%);
+  border-radius: 20px; padding: 3rem 2.5rem; color: #fff;
+  position: relative; overflow: hidden; margin-bottom: 2.5rem;
+}
+.admin-hero::before {
+  content:''; position:absolute; inset:0;
+  background: radial-gradient(circle at 78% 35%, rgba(255,255,255,.07) 0%, transparent 55%);
+}
+.admin-hero h1 { font-size:2.2rem; font-weight:800; letter-spacing:-1px; }
+.admin-hero p  { font-size:1rem; opacity:.88; max-width:680px; }
+.admin-hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600; margin-bottom:1rem;
+}
+.route-bar { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:2rem; }
+.rb { display:inline-flex; align-items:center; gap:.4rem; font-family:'JetBrains Mono',monospace; font-size:.75rem; font-weight:700; border-radius:8px; padding:.3rem .8rem; }
+.rb.get  { background:#e8f5e9; color:#1b5e20; border:1px solid #a5d6a7; }
+.rb.post { background:#e3f2fd; color:#0d47a1; border:1px solid #90caf9; }
+.rb.sse  { background:#fff3e0; color:#e65100; border:1px solid #ffcc80; }
+.rb-badge { font-size:.62rem; font-weight:800; border-radius:4px; padding:1px 5px; }
+.rb.get  .rb-badge { background:#2e7d32; color:#fff; }
+.rb.post .rb-badge { background:#1565c0; color:#fff; }
+.rb.sse  .rb-badge { background:#e65100; color:#fff; }
+.section-block { margin-bottom: 2rem; }
+.section-label { font-size:.72rem; font-weight:800; letter-spacing:.8px; text-transform:uppercase; margin-bottom:.6rem; display:flex; align-items:center; gap:.5rem; }
+.section-label.blue   { color:#1565c0; }
+.section-label.orange { color:#e65100; }
+.section-label.green  { color:#2e7d32; }
+.section-label.purple { color:#6a1b9a; }
+.section-label.teal   { color:#004d40; }
+.section-label.red    { color:#b71c1c; }
+.section-label::after { content:''; flex:1; height:1px; background:currentColor; opacity:.2; border-radius:1px; }
+.code-panel { background:#0d1117; border-radius:14px; border:1px solid #30363d; overflow:hidden; }
+.code-panel-header { background:#161b22; border-bottom:1px solid #30363d; padding:.5rem 1rem; display:flex; align-items:center; gap:.5rem; }
+.code-panel-dot { width:10px; height:10px; border-radius:50%; }
+.code-panel-filename { font-family:'JetBrains Mono',monospace; font-size:.75rem; color:#8b949e; margin-left:.25rem; }
+.code-panel pre { margin:0; padding:1.1rem 1.25rem; font-family:'JetBrains Mono',monospace; font-size:.77rem; line-height:1.75; color:#c9d1d9; overflow-x:auto; white-space:pre; }
+.code-panel .cm  { color:#8b949e; font-style:italic; }
+.code-panel .kw  { color:#ff7b72; }
+.code-panel .fn  { color:#d2a8ff; }
+.code-panel .st  { color:#a5d6ff; }
+.code-panel .num { color:#79c0ff; }
+.code-panel .imp { color:#7ee787; }
+.code-panel .tp  { color:#79c0ff; }
+.code-panel .dec { color:#ffa657; }
+.exp-panel { background:#fff; border:1px solid var(--rag-border); border-radius:14px; padding:1.4rem; height:100%; }
+.exp-panel h6 { font-weight:800; font-size:.92rem; margin-bottom:.6rem; }
+.exp-panel h6.blue   { color:#0d47a1; } .exp-panel h6.orange { color:#bf360c; }
+.exp-panel h6.green  { color:#1b5e20; } .exp-panel h6.purple { color:#4a148c; }
+.exp-panel h6.teal   { color:#004d40; } .exp-panel h6.red    { color:#b71c1c; }
+.exp-panel p { font-size:.85rem; color:#37474f; line-height:1.75; margin-bottom:.6rem; }
+.exp-panel p:last-child { margin-bottom:0; }
+.exp-panel code { font-family:'JetBrains Mono',monospace; font-size:.78em; background:#e3f2fd; color:#0d47a1; border-radius:4px; padding:1px 5px; }
+.insight { border-radius:9px; padding:.7rem 1rem; margin-top:.65rem; border-left:3px solid; font-size:.82rem; line-height:1.65; }
+.insight.blue   { background:#e3f2fd; border-color:#1565c0; color:#37474f; }
+.insight.orange { background:#fff3e0; border-color:#e65100; color:#37474f; }
+.insight.green  { background:#e8f5e9; border-color:#2e7d32; color:#37474f; }
+.insight.purple { background:#f3e5f5; border-color:#6a1b9a; color:#37474f; }
+.insight.teal   { background:#e0f2f1; border-color:#004d40; color:#37474f; }
+.insight.red    { background:#ffebee; border-color:#b71c1c; color:#37474f; }
+.insight strong { display:block; margin-bottom:.2rem; }
+.xstep { display:flex; align-items:flex-start; gap:.75rem; padding:.5rem 0; border-bottom:1px dashed var(--rag-border); font-size:.83rem; color:#37474f; }
+.xstep:last-child { border-bottom:none; }
+.xstep-num { width:26px; height:26px; min-width:26px; border-radius:50%; color:#fff; font-weight:800; font-size:.75rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="admin-hero">
+  <div class="admin-hero-badge"><i class="bi bi-cloud-upload-fill"></i> Source Code Deep Dive</div>
+  <h1>admin.py — Explained</h1>
+  <p>Every function in the admin blueprint dissected — Blueprint setup, file validation, secure upload, SSE pipeline streaming, and collection listing with RBAC enforcement.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<div class="route-bar">
+  <span class="rb get"><span class="rb-badge">GET</span> /admin/</span>
+  <span class="rb post"><span class="rb-badge">POST</span> /admin/upload</span>
+  <span class="rb sse"><span class="rb-badge">SSE</span> /admin/process</span>
+  <span class="rb get"><span class="rb-badge">GET</span> /admin/collections</span>
+</div>
+
+<!-- BLOCK 1 — Imports & Blueprint setup -->
+<div class="section-block">
+  <div class="section-label blue"><i class="bi bi-box-seam"></i> Block 1 — Imports, Blueprint &amp; Globals</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">app/routes/admin.py — imports &amp; setup</span>
+        </div>
+        <pre><span class="cm">"""
+app/routes/admin.py
+Admin page: document upload + SSE-streamed RAG processing
+Requires Keycloak realm role 'rag-admin'
+"""</span>
+<span class="kw">import</span> <span class="imp">logging</span>
+<span class="kw">import</span> <span class="imp">os</span>
+<span class="kw">from</span> pathlib <span class="kw">import</span> <span class="imp">Path</span>
+<span class="kw">from</span> flask <span class="kw">import</span> (
+    Blueprint, current_app, render_template,
+    request, Response, session,
+    stream_with_context, jsonify,
+)
+<span class="kw">from</span> werkzeug.utils <span class="kw">import</span> secure_filename
+<span class="kw">from</span> app.services.auth_service <span class="kw">import</span> (
+    role_required, login_required
+)
+<span class="kw">from</span> app.services.rag_service <span class="kw">import</span> (
+    process_document_sse, list_collections
+)
+
+admin_bp = <span class="fn">Blueprint</span>(
+    <span class="st">"admin"</span>, __name__,
+    url_prefix=<span class="st">"/admin"</span>
+)
+logger = logging.<span class="fn">getLogger</span>(__name__)
+
+ALLOWED_EXT = {<span class="st">".pdf"</span>, <span class="st">".docx"</span>, <span class="st">".doc"</span>}
+
+<span class="kw">def</span> <span class="fn">_allowed</span>(filename: <span class="tp">str</span>) -> <span class="tp">bool</span>:
+    <span class="kw">return</span> Path(filename).suffix.<span class="fn">lower</span>() <span class="kw">in</span> ALLOWED_EXT</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="blue">Blueprint Setup, Imports &amp; File Validator</h6>
+        <p>The module header establishes the admin blueprint and its supporting infrastructure. Every import has a specific, non-overlapping purpose.</p>
+        <div class="insight blue">
+          <strong>📦 Import responsibilities:</strong>
+          <code>os</code> — <code>os.path.join()</code> for safe path construction, <code>os.path.getsize()</code> for file size logging, <code>os.path.exists()</code> to verify the file is present before streaming<br>
+          <code>Path</code> — <code>Path(filename).suffix.lower()</code> for extension extraction in <code>_allowed()</code><br>
+          <code>secure_filename</code> — Werkzeug's sanitiser that strips path separators and dangerous characters from uploaded filenames<br>
+          <code>jsonify</code> — converts a Python dict to a JSON HTTP response with <code>Content-Type: application/json</code>
+        </div>
+        <div class="insight orange mt-2">
+          <strong>🗂️ Blueprint("admin", __name__, url_prefix="/admin"):</strong>
+          Three arguments: <code>"admin"</code> is the endpoint namespace — used in <code>url_for("admin.index")</code>. <code>__name__</code> is the current module name — tells Flask where to find templates and static files relative to this blueprint. <code>url_prefix="/admin"</code> automatically prepends <code>/admin</code> to every route defined on this blueprint — <code>@admin_bp.route("/")</code> becomes <code>GET /admin/</code>.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🐍 ALLOWED_EXT = {".pdf", ".docx", ".doc"} — Python set:</strong>
+          Curly braces with no key:value pairs create a <code>set</code> (not a dict). Sets have O(1) membership testing — <code>".pdf" in ALLOWED_EXT</code> is a hash lookup, not a linear scan. Java equivalent: <code>Set.of(".pdf", ".docx", ".doc")</code>. The <code>_allowed()</code> helper returns a boolean — the leading underscore marks it as a private module-level function.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 2 — index() -->
+<div class="section-block">
+  <div class="section-label orange"><i class="bi bi-house-door"></i> Block 2 — GET /admin/ — Dashboard Route</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">index() — GET /admin/</span>
+        </div>
+        <pre><span class="dec">@admin_bp.route</span>(<span class="st">"/"</span>)
+<span class="dec">@role_required</span>(<span class="st">"rag-admin"</span>)
+<span class="kw">def</span> <span class="fn">index</span>():
+    collections = <span class="fn">list_collections</span>(
+        current_app.config[<span class="st">"CHROMA_PATH"</span>]
+    )
+    <span class="kw">return</span> <span class="fn">render_template</span>(
+        <span class="st">"admin.html"</span>,
+        user=session.<span class="fn">get</span>(<span class="st">"user"</span>),
+        roles=session.<span class="fn">get</span>(<span class="st">"roles"</span>, []),
+        collections=collections
+    )
+
+
+<span class="cm"># Decorator execution order at DEFINITION time (bottom-up):</span>
+<span class="cm">#   1. @admin_bp.route("/")   → registers URL</span>
+<span class="cm">#   2. @role_required(...)    → wraps index()</span>
+<span class="cm">#   index is now decorated()  → not the original</span>
+<span class="cm">#</span>
+<span class="cm"># Execution order at REQUEST time (top-down):</span>
+<span class="cm">#   → role_required wrapper runs</span>
+<span class="cm">#     → login_required wrapper runs (stacked inside)</span>
+<span class="cm">#       → session check → role check</span>
+<span class="cm">#         → original index() runs if all pass</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="orange">Admin Dashboard — RBAC-Protected Index Route</h6>
+        <p>The simplest route in the blueprint — renders the admin dashboard. But the two decorators above it contain the most important security logic in the entire route.</p>
+        <div class="insight orange">
+          <strong>🔒 Decorator stacking order — critical for security:</strong>
+          Python decorators apply bottom-up at definition time but execute top-down at request time. <code>@role_required("rag-admin")</code> sits above <code>@admin_bp.route("/")</code> — which means <code>role_required</code> wraps the already-route-registered function. At request time: <strong>1)</strong> URL matched by Flask, <strong>2)</strong> <code>role_required</code> runs — which internally calls <code>@login_required</code> first (AuthN), then checks roles (AuthZ), <strong>3)</strong> if both pass, the original <code>index()</code> executes.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>📋 list_collections(current_app.config["CHROMA_PATH"]):</strong>
+          Calls into <code>rag_service.py</code> to get collection names from ChromaDB. Passed to the Jinja2 template as the <code>collections</code> variable — used to populate the "Indexed Collections" panel on the admin page. If ChromaDB has no collections yet (no documents uploaded), returns an empty list and the panel shows nothing.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🐍 render_template() return with keyword arguments:</strong>
+          <code>render_template("admin.html", user=..., roles=..., collections=...)</code> passes Python variables into the Jinja2 template as named variables. Inside <code>admin.html</code>, <code>{{ user.name }}</code>, <code>{{ roles }}</code>, and <code>&#123;% for c in collections %&#125;</code> reference these. Java equivalent: <code>model.addAttribute("user", user)</code> in Spring MVC.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 3 — upload() -->
+<div class="section-block">
+  <div class="section-label green"><i class="bi bi-cloud-upload"></i> Block 3 — POST /admin/upload — File Upload Handler</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">upload() — POST /admin/upload</span>
+        </div>
+        <pre><span class="dec">@admin_bp.route</span>(<span class="st">"/upload"</span>, methods=[<span class="st">"POST"</span>])
+<span class="dec">@role_required</span>(<span class="st">"rag-admin"</span>)
+<span class="kw">def</span> <span class="fn">upload</span>():
+    <span class="cm"># Guard 1: file part present in multipart request?</span>
+    <span class="kw">if</span> <span class="st">"document"</span> <span class="kw">not in</span> request.files:
+        <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="st">"error"</span>: <span class="st">"No file part"</span>}), <span class="num">400</span>
+
+    f = request.files[<span class="st">"document"</span>]
+
+    <span class="cm"># Guard 2: filename present and extension allowed?</span>
+    <span class="kw">if</span> <span class="kw">not</span> f.filename <span class="kw">or not</span> <span class="fn">_allowed</span>(f.filename):
+        <span class="kw">return</span> <span class="fn">jsonify</span>({
+            <span class="st">"error"</span>: <span class="st">"PDF / DOCX only"</span>
+        }), <span class="num">400</span>
+
+    <span class="cm"># Sanitise filename — strips path traversal attempts</span>
+    filename  = <span class="fn">secure_filename</span>(f.filename)
+
+    <span class="cm"># Build safe save path</span>
+    save_path = os.path.<span class="fn">join</span>(
+        current_app.config[<span class="st">"UPLOAD_FOLDER"</span>],
+        filename
+    )
+
+    <span class="cm"># Write file to disk</span>
+    f.<span class="fn">save</span>(save_path)
+
+    logger.<span class="fn">info</span>(
+        <span class="st">"Uploaded: %s (%d bytes)"</span>,
+        filename,
+        os.path.<span class="fn">getsize</span>(save_path)
+    )
+
+    <span class="cm"># Return JSON — browser JS reads this</span>
+    <span class="kw">return</span> <span class="fn">jsonify</span>({
+        <span class="st">"ok"</span>: <span class="kw">True</span>,
+        <span class="st">"filename"</span>: filename
+    })</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="green">Multipart File Upload with Security Validation</h6>
+        <p>Three distinct concerns: <strong>validation</strong> (is the file present and allowed?), <strong>security</strong> (sanitise the filename), and <strong>persistence</strong> (write to disk). Each is handled separately with a clear error response if validation fails.</p>
+        <div class="insight green">
+          <strong>📤 request.files — multipart/form-data:</strong>
+          <code>request.files</code> is Flask's dict-like access to uploaded files from a multipart HTTP request. <code>request.files["document"]</code> retrieves the file uploaded under the form field named <code>"document"</code>. The file object has <code>.filename</code> (original name from the user's machine) and <code>.save(path)</code> (writes bytes to disk). Java equivalent: <code>MultipartFile file = @RequestParam("document") MultipartFile file</code>.
+        </div>
+        <div class="insight red mt-2">
+          <strong>🛡️ secure_filename() — path traversal prevention:</strong>
+          Without it, a malicious upload named <code>../../../etc/cron.d/backdoor</code> would be joined with <code>UPLOAD_FOLDER</code> as-is — writing outside the uploads directory. <code>secure_filename()</code> strips all directory separators, leading dots, and OS-special characters. <code>"../../../etc/cron.d/backdoor"</code> becomes <code>"backdoor"</code> — safely confined. Always apply before any path construction.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>📋 jsonify() + status code tuple:</strong>
+          <code>return jsonify({"error": "..."}), 400</code> — Flask tuple response syntax: the dict is serialised to JSON with <code>Content-Type: application/json</code>, and the HTTP status code is set to 400. The success response returns implicit 200. The browser's JavaScript <code>fetch()</code> call reads the JSON body to determine next steps — whether to start the SSE progress stream or show an error.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>🐍 not f.filename or not _allowed(f.filename):</strong>
+          Python's <code>or</code> short-circuits — if <code>not f.filename</code> is True (empty filename), Python doesn't evaluate <code>_allowed(f.filename)</code>. This prevents calling <code>_allowed("")</code> which would return False anyway but is unnecessarily evaluated. Java equivalent: <code>filename == null || filename.isEmpty() || !isAllowed(filename)</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 4 — process_stream() -->
+<div class="section-block">
+  <div class="section-label red"><i class="bi bi-broadcast"></i> Block 4 — GET /admin/process — SSE Pipeline Stream</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">process_stream() — GET /admin/process [SSE]</span>
+        </div>
+        <pre><span class="dec">@admin_bp.route</span>(<span class="st">"/process"</span>)
+<span class="dec">@role_required</span>(<span class="st">"rag-admin"</span>)
+<span class="kw">def</span> <span class="fn">process_stream</span>():
+    <span class="cm"># Read filename from query string: /admin/process?filename=x</span>
+    filename = request.args.<span class="fn">get</span>(<span class="st">"filename"</span>, <span class="st">""</span>)
+    <span class="kw">if not</span> filename:
+        <span class="kw">return</span> <span class="fn">Response</span>(
+            <span class="st">"data: missing filename\n\n"</span>,
+            mimetype=<span class="st">"text/event-stream"</span>
+        )
+
+    <span class="cm"># Sanitise AGAIN — never trust query string params</span>
+    file_path = os.path.<span class="fn">join</span>(
+        current_app.config[<span class="st">"UPLOAD_FOLDER"</span>],
+        <span class="fn">secure_filename</span>(filename)
+    )
+    <span class="kw">if not</span> os.path.<span class="fn">exists</span>(file_path):
+        <span class="kw">return</span> <span class="fn">Response</span>(
+            <span class="st">"data: file not found\n\n"</span>,
+            mimetype=<span class="st">"text/event-stream"</span>
+        )
+
+    <span class="cm"># Capture config BEFORE generator — Flask context</span>
+    <span class="cm"># may be unavailable inside generator after yield</span>
+    chroma_path = current_app.config[<span class="st">"CHROMA_PATH"</span>]
+    embed_model = current_app.config[<span class="st">"EMBED_MODEL"</span>]
+    chunk_size  = current_app.config[<span class="st">"CHUNK_SIZE"</span>]
+    overlap     = current_app.config[<span class="st">"CHUNK_OVERLAP"</span>]
+
+    gen = <span class="fn">process_document_sse</span>(
+        file_path=file_path,
+        original_filename=filename,
+        chroma_path=chroma_path,
+        embed_model=embed_model,
+        chunk_size=chunk_size,
+        overlap=overlap,
+    )
+    <span class="kw">return</span> <span class="fn">Response</span>(
+        <span class="fn">stream_with_context</span>(gen),
+        mimetype=<span class="st">"text/event-stream"</span>,
+        headers={
+            <span class="st">"Cache-Control"</span>:    <span class="st">"no-cache"</span>,
+            <span class="st">"X-Accel-Buffering"</span>: <span class="st">"no"</span>
+        }
+    )</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="red">SSE Streaming — The Pipeline Orchestration Endpoint</h6>
+        <p>This is the most architecturally important endpoint. It connects the browser's live terminal UI to the 5-step RAG pipeline in <code>rag_service.py</code> via Server-Sent Events. The route function itself is synchronous — the streaming magic happens through the generator it delegates to.</p>
+        <div class="insight red">
+          <strong>📡 Why return Response(...) not render_template():</strong>
+          Normal Flask routes return complete HTML pages or JSON. This route returns an open HTTP connection that stays alive for the entire pipeline duration — 5–30 seconds. <code>Response(generator, mimetype="text/event-stream")</code> tells Flask to flush each yielded string immediately to the browser instead of buffering the full response. The browser's <code>EventSource</code> API receives each event as it arrives.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>⚠️ secure_filename() applied AGAIN on query string:</strong>
+          The filename in the query string <code>?filename=...</code> comes from the browser — an untrusted source. Even though the upload endpoint already sanitised it, a malicious user could craft a manual request to <code>/admin/process?filename=../../etc/passwd</code>. Applying <code>secure_filename()</code> again on the query param prevents path traversal through this endpoint. Never trust URL parameters.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>📋 Config captured BEFORE generator creation:</strong>
+          <code>chroma_path = current_app.config["CHROMA_PATH"]</code> is called before passing to <code>process_document_sse()</code>. The generator function uses these captured local variables. If config were accessed inside <code>rag_service.py</code>'s generator after the first <code>yield</code>, Flask's request context might be torn down — causing <code>RuntimeError</code>. <code>stream_with_context()</code> mitigates this, but capturing early is belt-and-suspenders.
+        </div>
+        <div class="insight teal mt-2">
+          <strong>🔧 Cache-Control + X-Accel-Buffering headers:</strong>
+          <code>Cache-Control: no-cache</code> — prevents browsers and CDNs from buffering the stream. <code>X-Accel-Buffering: no</code> — nginx-specific header disabling nginx's response buffering. Without both, a reverse proxy could hold all SSE events in memory and deliver them at once when the connection closes — destroying the live progress experience entirely.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 5 — collections() -->
+<div class="section-block">
+  <div class="section-label teal"><i class="bi bi-collection"></i> Block 5 — GET /admin/collections — Collection Listing</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">collections() — GET /admin/collections</span>
+        </div>
+        <pre><span class="dec">@admin_bp.route</span>(<span class="st">"/collections"</span>)
+<span class="dec">@login_required</span>           <span class="cm"># NOT @role_required — intentional!</span>
+<span class="kw">def</span> <span class="fn">collections</span>():
+    cols = <span class="fn">list_collections</span>(
+        current_app.config[<span class="st">"CHROMA_PATH"</span>]
+    )
+    <span class="kw">return</span> <span class="fn">jsonify</span>({<span class="st">"collections"</span>: cols})
+
+
+<span class="cm"># Response example:</span>
+<span class="cm"># {</span>
+<span class="cm">#   "collections": ["Real_Football", "Q3_Sales_Policy"]</span>
+<span class="cm"># }</span>
+<span class="cm">#</span>
+<span class="cm"># Used by TWO places in the frontend:</span>
+<span class="cm">#   1. admin.html "Refresh" button — shows indexed docs</span>
+<span class="cm">#   2. chat.html sidebar — collection selector dropdown</span>
+<span class="cm">#</span>
+<span class="cm"># If @role_required("rag-admin") were used here,</span>
+<span class="cm"># rag-user accounts couldn't populate their chat sidebar</span>
+<span class="cm"># — they'd see an empty collection list and couldn't</span>
+<span class="cm"># query any documents.</span>
+<span class="cm">#</span>
+<span class="cm"># RBAC design rule:</span>
+<span class="cm">#   Read-only data safe for all authenticated users → @login_required</span>
+<span class="cm">#   Mutations or admin operations → @role_required("rag-admin")</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="teal">Collection Listing — Intentional RBAC Downgrade</h6>
+        <p>The simplest endpoint but contains a deliberate, important RBAC design decision: it uses <code>@login_required</code> instead of <code>@role_required("rag-admin")</code>. This is not an oversight — it's a conscious security trade-off.</p>
+        <div class="insight teal">
+          <strong>🔑 Why @login_required not @role_required here:</strong>
+          Collection names are read-only metadata — knowing that a collection called <code>"Real_Football"</code> exists reveals no sensitive content, only that a document with that name was indexed. The chat sidebar (<code>chat.html</code>) calls this endpoint to populate the collection selector dropdown. If <code>rag-user</code> accounts couldn't call this endpoint, their chat sidebar would always be empty and they couldn't query any documents — defeating the entire purpose of the app.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>📋 RBAC design principle demonstrated:</strong>
+          Apply the minimum permission required for the operation. A read of collection names requires only authentication — any logged-in user is trusted to see this. Uploading, processing, and managing documents requires the <code>rag-admin</code> role — those operations modify state and are privileged. This maps directly to Spring Security's <code>@PreAuthorize("isAuthenticated()")</code> vs <code>@PreAuthorize("hasRole('ADMIN')")</code>.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🐍 jsonify({"collections": cols}) response shape:</strong>
+          Wraps the list in a dict with a named key rather than returning the list directly. <code>return jsonify(["a", "b"])</code> would work but is considered bad practice — a top-level JSON array can't have additional fields added later without breaking callers. The dict wrapper <code>{"collections": [...] }</code> allows future fields like <code>{"collections": [...], "total": 2}</code> without breaking existing consumers.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>📡 Called by two consumers:</strong>
+          The admin page's "Refresh Collections" button calls this via JavaScript <code>fetch("/admin/collections")</code> after a document is processed to show the newly indexed collection. The chat page's sidebar also calls it on page load to populate the collection selector. One endpoint serving two consumers — the different auth levels would have broken the chat page if <code>@role_required</code> had been used.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 6 — Full flow summary -->
+<div class="section-block">
+  <div class="section-label purple"><i class="bi bi-diagram-3"></i> Block 6 — Complete Upload-to-Index Flow</div>
+  <div class="rag-card" style="background:linear-gradient(135deg,#fff3e0 0%,#e3f2fd 50%,#e8f5e9 100%);">
+    <div class="rag-card-header">
+      <div class="rag-card-icon" style="background:#fff;">🔄</div>
+      <div>
+        <p class="rag-card-title">End-to-End: User Uploads a Document</p>
+        <p class="rag-card-sub">From drag-drop to indexed vector collection — every step</p>
+      </div>
+    </div>
+    <hr class="rag-divider" />
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div style="display:flex;flex-direction:column;gap:.4rem;">
+          <div class="xstep">
+            <div class="xstep-num" style="background:#6a1b9a;">1</div>
+            <div><strong>User drags file onto admin page</strong> — browser sends <code>POST /admin/upload</code> as <code>multipart/form-data</code> with field name <code>"document"</code>.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#e65100;">2</div>
+            <div><strong>@role_required("rag-admin") fires</strong> — checks session for authentication, then checks roles. <code>rag-user</code> would receive 403 here.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#1565c0;">3</div>
+            <div><strong>upload() validates the file</strong> — checks file part present, filename non-empty, extension in <code>ALLOWED_EXT</code>. Returns 400 JSON on any failure.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#2e7d32;">4</div>
+            <div><strong>secure_filename() sanitises</strong> — strips path traversal. File saved to <code>uploads/{filename}</code>. Returns <code>{"ok": true, "filename": "..."}</code>.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#b71c1c;">5</div>
+            <div><strong>Browser JS opens EventSource</strong> — connects to <code>GET /admin/process?filename=...</code>. SSE connection established.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#37474f;">6</div>
+            <div><strong>process_stream() validates again</strong> — applies <code>secure_filename()</code> to query param, checks file exists on disk.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#004d40;">7</div>
+            <div><strong>Config captured, generator created</strong> — <code>process_document_sse()</code> called with all parameters. Returns generator object (not executed yet).</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#1b5e20;">8</div>
+            <div><strong>Flask iterates the generator</strong> — each <code>yield sse("progress", "...")</code> is flushed immediately to the browser. Live terminal updates as each step completes.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#1565c0;">9</div>
+            <div><strong>yield sse("done", "🎉...")</strong> — browser JS receives the done event, closes EventSource, refreshes the collections panel via <code>GET /admin/collections</code>.</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="insight orange">
+          <strong>🔒 Security applied at every boundary:</strong>
+          <code>secure_filename()</code> is called twice — once on the uploaded filename in <code>upload()</code>, once on the query string filename in <code>process_stream()</code>. These are two different HTTP requests, each carrying user-supplied data. Neither trusts the other's work. Defence in depth: every trust boundary applies its own validation.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>🏗️ Why upload and process are separate endpoints:</strong>
+          Separating upload and processing into two endpoints decouples storage from computation. The upload is a fast synchronous operation (write bytes to disk). Processing is a slow async operation (parse, chunk, embed, store — 5–30 seconds). If they were one endpoint, the HTTP response would need to wait for the full pipeline — no live progress possible. The separation enables SSE streaming.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🐍 Generator laziness — the key insight:</strong>
+          <code>gen = process_document_sse(...)</code> does NOT execute the pipeline. It creates a generator object. The pipeline only runs when Flask iterates the generator via <code>stream_with_context(gen)</code>. Each <code>yield</code> inside the generator suspends execution, hands the yielded string to Flask, which flushes it to the browser. The browser receives progress events in real time — one per pipeline step.
+        </div>
+        <div class="insight teal mt-2">
+          <strong>📊 What the browser's EventSource sees:</strong>
+          <code>event: progress</code> / <code>data: 📄 Step 1/5 — Parsing…</code><br>
+          <code>event: progress</code> / <code>data: ✅ Parsed 1,234 words</code><br>
+          <code>event: progress</code> / <code>data: ✂️ Step 2/5 — Chunking…</code><br>
+          ... (one event per yield) ...<br>
+          <code>event: done</code> / <code>data: 🎉 Indexed! Collection: Real_Football</code>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="height:1.5rem;"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.screenshot-img').forEach(img => {
+  img.addEventListener('click', function() { this.classList.toggle('zoomed'); });
+});
+</script>
+{% endblock %}

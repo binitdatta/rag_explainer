@@ -1,0 +1,721 @@
+{% extends "base.html" %}
+{% block title %}auth_service.py — Deep Dive{% endblock %}
+
+{% block head_extra %}
+<style>
+/* ── Hero ─────────────────────────────────────────────────────── */
+.auth-hero {
+  background: linear-gradient(135deg, #4a148c 0%, #6a1b9a 35%, #1565c0 75%, #00acc1 100%);
+  border-radius: 20px; padding: 3rem 2.5rem; color: #fff;
+  position: relative; overflow: hidden; margin-bottom: 2.5rem;
+}
+.auth-hero::before {
+  content:''; position:absolute; inset:0;
+  background: radial-gradient(circle at 78% 35%, rgba(255,255,255,.07) 0%, transparent 55%);
+}
+.auth-hero h1 { font-size:2.2rem; font-weight:800; letter-spacing:-1px; }
+.auth-hero p  { font-size:1rem; opacity:.88; max-width:680px; }
+.auth-hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600; margin-bottom:1rem;
+}
+
+/* ── Section heading ──────────────────────────────────────────── */
+.section-block {
+  margin-bottom: 2rem;
+}
+.section-label {
+  font-size:.72rem; font-weight:800; letter-spacing:.8px;
+  text-transform:uppercase; margin-bottom:.6rem;
+  display:flex; align-items:center; gap:.5rem;
+}
+.section-label.purple { color:#6a1b9a; }
+.section-label.blue   { color:#1565c0; }
+.section-label.green  { color:#2e7d32; }
+.section-label.orange { color:#e65100; }
+.section-label.teal   { color:#004d40; }
+.section-label.red    { color:#b71c1c; }
+.section-label::after {
+  content:''; flex:1; height:1px;
+  background: currentColor; opacity:.2; border-radius:1px;
+}
+
+/* ── Code panel ───────────────────────────────────────────────── */
+.code-panel {
+  background:#0d1117; border-radius:14px;
+  border:1px solid #30363d;
+  overflow:hidden;
+}
+.code-panel-header {
+  background:#161b22; border-bottom:1px solid #30363d;
+  padding:.5rem 1rem; display:flex; align-items:center; gap:.5rem;
+}
+.code-panel-dot {
+  width:10px; height:10px; border-radius:50%;
+}
+.code-panel-filename {
+  font-family:'JetBrains Mono',monospace; font-size:.75rem;
+  color:#8b949e; margin-left:.25rem;
+}
+.code-panel pre {
+  margin:0; padding:1.1rem 1.25rem;
+  font-family:'JetBrains Mono',monospace; font-size:.78rem;
+  line-height:1.75; color:#c9d1d9; overflow-x:auto;
+  white-space:pre;
+}
+/* Syntax colours */
+.code-panel .cm  { color:#8b949e; font-style:italic; }
+.code-panel .kw  { color:#ff7b72; }
+.code-panel .fn  { color:#d2a8ff; }
+.code-panel .st  { color:#a5d6ff; }
+.code-panel .num { color:#79c0ff; }
+.code-panel .dec { color:#ffa657; }
+.code-panel .imp { color:#7ee787; }
+.code-panel .tp  { color:#79c0ff; }
+.code-panel .op  { color:#ff7b72; }
+
+/* ── Explanation panel ────────────────────────────────────────── */
+.exp-panel {
+  background:#fff; border:1px solid var(--rag-border);
+  border-radius:14px; padding:1.4rem;
+  height:100%;
+}
+.exp-panel h6 {
+  font-weight:800; font-size:.92rem; margin-bottom:.6rem;
+}
+.exp-panel h6.purple { color:#4a148c; }
+.exp-panel h6.blue   { color:#0d47a1; }
+.exp-panel h6.green  { color:#1b5e20; }
+.exp-panel h6.orange { color:#bf360c; }
+.exp-panel h6.teal   { color:#004d40; }
+.exp-panel h6.red    { color:#b71c1c; }
+.exp-panel p { font-size:.85rem; color:#37474f; line-height:1.75; margin-bottom:.6rem; }
+.exp-panel p:last-child { margin-bottom:0; }
+.exp-panel code {
+  font-family:'JetBrains Mono',monospace; font-size:.78em;
+  background:#e3f2fd; color:#0d47a1; border-radius:4px; padding:1px 5px;
+}
+
+/* ── Insight box ──────────────────────────────────────────────── */
+.insight {
+  border-radius:9px; padding:.7rem 1rem; margin-top:.65rem;
+  border-left:3px solid; font-size:.82rem; line-height:1.65;
+}
+.insight.purple { background:#f3e5f5; border-color:#6a1b9a; color:#37474f; }
+.insight.blue   { background:#e3f2fd; border-color:#1565c0; color:#37474f; }
+.insight.green  { background:#e8f5e9; border-color:#2e7d32; color:#37474f; }
+.insight.orange { background:#fff3e0; border-color:#e65100; color:#37474f; }
+.insight.teal   { background:#e0f2f1; border-color:#004d40; color:#37474f; }
+.insight.red    { background:#ffebee; border-color:#b71c1c; color:#37474f; }
+.insight strong { display:block; margin-bottom:.2rem; }
+
+/* ── Flow step ────────────────────────────────────────────────── */
+.xstep {
+  display:flex; align-items:flex-start; gap:.75rem;
+  padding:.5rem 0; border-bottom:1px dashed var(--rag-border);
+  font-size:.83rem; color:#37474f;
+}
+.xstep:last-child { border-bottom:none; }
+.xstep-num {
+  width:26px; height:26px; min-width:26px; border-radius:50%;
+  color:#fff; font-weight:800; font-size:.75rem;
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Hero -->
+<div class="auth-hero">
+  <div class="auth-hero-badge"><i class="bi bi-shield-lock-fill"></i> Source Code Deep Dive</div>
+  <h1>auth_service.py — Explained</h1>
+  <p>Every function in the authentication service dissected line by line — PKCE cryptography, stateless state parameter, token exchange, JWT decoding, and RBAC decorators.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     BLOCK 1 — Module docstring + imports
+     ══════════════════════════════════════════════════════════ -->
+<div class="section-block">
+  <div class="section-label purple"><i class="bi bi-box-seam"></i> Block 1 — Module Header &amp; Imports</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">app/services/auth_service.py</span>
+        </div>
+        <pre><span class="cm">"""
+app/services/auth_service.py
+
+The OAuth2 state parameter carries the nonce directly —
+Keycloak echoes it back verbatim on the callback.
+No session cookie needs to survive the redirect.
+The verifier is stored in _pkce_store keyed by nonce,
+looked up on callback using the echoed state value.
+"""</span>
+<span class="kw">import</span> <span class="imp">base64</span>
+<span class="kw">import</span> <span class="imp">hashlib</span>
+<span class="kw">import</span> <span class="imp">secrets</span>
+<span class="kw">import</span> <span class="imp">logging</span>
+<span class="kw">from</span> functools <span class="kw">import</span> <span class="imp">wraps</span>
+<span class="kw">from</span> flask <span class="kw">import</span> (
+    current_app, redirect,
+    request, session, url_for
+)
+
+logger = logging.<span class="fn">getLogger</span>(__name__)
+
+<span class="cm"># state → {"verifier": str}</span>
+<span class="cm"># The state IS the nonce — Keycloak echoes it back.</span>
+_pkce_store: <span class="tp">dict</span> = {}</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="purple">Module Header &amp; Imports</h6>
+        <p>The docstring at the top explains the single most important architectural decision in this file: the <strong>stateless PKCE pattern</strong>. Most OAuth2 implementations store the PKCE verifier in a session cookie that must survive the browser redirect to Keycloak and back. This app avoids that by using the OAuth2 <code>state</code> parameter as the lookup key — Keycloak echoes it back verbatim, making cookie survival unnecessary.</p>
+
+        <div class="insight blue">
+          <strong>📦 All imports are Standard Library except flask:</strong>
+          <code>base64</code> — JWT payload decoding + PKCE challenge encoding<br>
+          <code>hashlib</code> — SHA-256 hashing for PKCE code_challenge<br>
+          <code>secrets</code> — cryptographically secure random token generation<br>
+          <code>logging</code> — structured log output<br>
+          <code>functools.wraps</code> — preserves function metadata through decoration
+        </div>
+
+        <div class="insight purple mt-2">
+          <strong>🗂️ _pkce_store: dict = {}</strong>
+          A module-level dictionary — lives in process memory only. The <code>: dict</code> is a Python type annotation (documentation only, not enforced). State tokens are stored here during login and consumed (popped) on callback. In production with multiple gunicorn workers, replace with Redis — each worker has its own memory and a login on worker-1 would fail on worker-2.
+        </div>
+
+        <div class="insight orange mt-2">
+          <strong>⚠️ from flask import current_app, session</strong>
+          These are context-local proxies — not real objects. They resolve to the correct app/session for the current request thread. Accessing them outside a request context raises <code>RuntimeError: Working outside of application context</code>. This is why they can be safely imported at module level but only accessed inside functions called during a request.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     BLOCK 2 — _generate_pkce_pair
+     ══════════════════════════════════════════════════════════ -->
+<div class="section-block">
+  <div class="section-label green"><i class="bi bi-lock-fill"></i> Block 2 — PKCE Cryptography</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">_generate_pkce_pair()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">_generate_pkce_pair</span>():
+    <span class="cm"># Step 1: Generate cryptographically random verifier</span>
+    verifier = secrets.<span class="fn">token_urlsafe</span>(<span class="num">64</span>)
+
+    <span class="cm"># Step 2: SHA-256 hash the verifier</span>
+    digest   = hashlib.<span class="fn">sha256</span>(
+                   verifier.<span class="fn">encode</span>()
+               ).<span class="fn">digest</span>()
+
+    <span class="cm"># Step 3: base64url-encode the hash, strip padding</span>
+    challenge = base64.<span class="fn">urlsafe_b64encode</span>(digest)\
+                      .<span class="fn">rstrip</span>(b<span class="st">"="</span>)\
+                      .<span class="fn">decode</span>()
+
+    <span class="kw">return</span> verifier, challenge
+
+
+<span class="cm"># Example output:</span>
+<span class="cm"># verifier  = "xK9mP2...random 86 chars..."</span>
+<span class="cm"># challenge = "E9Mh3f...base64url 43 chars..."</span>
+<span class="cm">#</span>
+<span class="cm"># SHA-256(verifier) == base64url_decode(challenge) ✓</span>
+<span class="cm"># But challenge alone cannot reveal verifier       ✓</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="green">PKCE Code Verifier + Challenge Generation</h6>
+        <p>This function generates the two-part PKCE secret. The verifier is the actual secret — it never leaves the server. The challenge is a one-way hash of the verifier — safe to send in the login URL because it cannot be reversed to reveal the verifier.</p>
+
+        <div style="display:flex;flex-direction:column;gap:.4rem;margin-top:.5rem;">
+          <div class="xstep">
+            <div class="xstep-num" style="background:#1565c0;">1</div>
+            <div><code>secrets.token_urlsafe(64)</code> — generates 64 random bytes from the OS cryptographic random source (<code>/dev/urandom</code> on macOS/Linux), then base64url-encodes them into an 86-character URL-safe string. <strong>Not</strong> <code>random.random()</code> — that is predictable. <code>secrets</code> is cryptographically secure.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#2e7d32;">2</div>
+            <div><code>verifier.encode()</code> — converts the string to bytes (UTF-8). <code>hashlib.sha256(...).digest()</code> — returns the raw 32-byte SHA-256 hash. Note <code>.digest()</code> not <code>.hexdigest()</code> — we want the raw bytes, not the hex string representation.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#6a1b9a;">3</div>
+            <div><code>base64.urlsafe_b64encode(digest)</code> — encodes 32 bytes into 44 base64url characters. <code>.rstrip(b"=")</code> — strips the trailing <code>=</code> padding (JWT/PKCE convention). <code>.decode()</code> — converts bytes to string for URL inclusion.</div>
+          </div>
+        </div>
+
+        <div class="insight teal mt-2">
+          <strong>🔒 Why SHA-256 is one-way:</strong>
+          Keycloak stores the <code>challenge</code>. When we later send the <code>verifier</code>, Keycloak re-hashes it and compares. An attacker who intercepts the challenge from the login URL cannot reverse it to find the verifier — SHA-256 is a one-way function. Without the verifier, the authorization code is useless.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     BLOCK 3 — _kc_url + build_login_url
+     ══════════════════════════════════════════════════════════ -->
+<div class="section-block">
+  <div class="section-label blue"><i class="bi bi-link-45deg"></i> Block 3 — Keycloak URL Builder &amp; Login URL</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">_kc_url() + build_login_url()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">_kc_url</span>(path):
+    base  = current_app.config[<span class="st">"KC_BASE_URL"</span>].<span class="fn">rstrip</span>(<span class="st">"/"</span>)
+    realm = current_app.config[<span class="st">"KC_REALM"</span>]
+    <span class="kw">return</span> <span class="fn">f</span><span class="st">"{base}/realms/{realm}/protocol/openid-connect{path}"</span>
+
+<span class="cm"># Produces: http://localhost:8080/realms/rag-explainer/</span>
+<span class="cm">#           protocol/openid-connect/auth</span>
+
+
+<span class="kw">def</span> <span class="fn">build_login_url</span>():
+    verifier, challenge = <span class="fn">_generate_pkce_pair</span>()
+
+    <span class="cm"># state IS the lookup key — no cookie needed</span>
+    state = secrets.<span class="fn">token_urlsafe</span>(<span class="num">16</span>)
+    _pkce_store[state] = {<span class="st">"verifier"</span>: verifier}
+
+    redirect_uri = (current_app.config[<span class="st">"APP_BASE_URL"</span>]
+                    + <span class="st">"/auth/callback"</span>)
+    client_id    = current_app.config[<span class="st">"KC_CLIENT_ID"</span>]
+
+    params = (
+        <span class="fn">f</span><span class="st">"?response_type=code"</span>
+        <span class="fn">f</span><span class="st">"&amp;client_id={client_id}"</span>
+        <span class="fn">f</span><span class="st">"&amp;redirect_uri={redirect_uri}"</span>
+        <span class="fn">f</span><span class="st">"&amp;scope=openid profile email"</span>
+        <span class="fn">f</span><span class="st">"&amp;state={state}"</span>         <span class="cm"># ← echoed back by KC</span>
+        <span class="fn">f</span><span class="st">"&amp;code_challenge={challenge}"</span>
+        <span class="fn">f</span><span class="st">"&amp;code_challenge_method=S256"</span>
+    )
+    <span class="kw">return</span> <span class="fn">_kc_url</span>(<span class="st">"/auth"</span>) + params</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="blue">URL Construction — _kc_url() and build_login_url()</h6>
+        <p><code>_kc_url(path)</code> is a private helper (leading underscore = convention for internal use, like Java's <code>private</code>). It assembles the base Keycloak endpoint URL from config. <code>.rstrip("/")</code> removes any trailing slash from the base URL so we don't get double slashes — <code>http://localhost:8080//realms</code>.</p>
+
+        <p><code>build_login_url()</code> assembles the complete OAuth2 authorisation request URL. The browser is redirected here — it takes the user to the Keycloak login page.</p>
+
+        <div class="insight purple">
+          <strong>🔑 The stateless trick — state as lookup key:</strong>
+          <code>state = secrets.token_urlsafe(16)</code> generates a random 22-character token. It is stored as the key in <code>_pkce_store</code> and also sent in the URL as <code>&amp;state=...</code>. Keycloak echoes it back unchanged in the callback URL. The callback uses it to look up the verifier — no session cookie survives the redirect, no ITP/SameSite issues possible.
+        </div>
+
+        <div class="insight blue mt-2">
+          <strong>📋 OAuth2 parameters explained:</strong>
+          <code>response_type=code</code> — Authorization Code flow (not implicit)<br>
+          <code>scope=openid profile email</code> — OIDC scopes: openid triggers ID token, profile adds name/username, email adds email claim<br>
+          <code>code_challenge_method=S256</code> — SHA-256 PKCE (S256 is required; plain is insecure)<br>
+          <code>redirect_uri</code> — must exactly match what's registered in Keycloak client settings
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     BLOCK 4 — exchange_code_for_tokens
+     ══════════════════════════════════════════════════════════ -->
+<div class="section-block">
+  <div class="section-label orange"><i class="bi bi-arrow-left-right"></i> Block 4 — Token Exchange (Back-Channel)</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">exchange_code_for_tokens()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">exchange_code_for_tokens</span>(code, verifier):
+    <span class="kw">import</span> requests <span class="kw">as</span> req   <span class="cm"># lazy import</span>
+
+    redirect_uri = (
+        current_app.config[<span class="st">"APP_BASE_URL"</span>]
+        + <span class="st">"/auth/callback"</span>
+    )
+
+    data = {
+        <span class="st">"grant_type"</span>:    <span class="st">"authorization_code"</span>,
+        <span class="st">"client_id"</span>:     current_app.config[<span class="st">"KC_CLIENT_ID"</span>],
+        <span class="st">"code"</span>:          code,
+        <span class="st">"redirect_uri"</span>:  redirect_uri,
+        <span class="st">"code_verifier"</span>: verifier,  <span class="cm"># ← PKCE proof</span>
+    }
+
+    secret = current_app.config.<span class="fn">get</span>(
+                 <span class="st">"KC_CLIENT_SECRET"</span>, <span class="st">""</span>)
+    <span class="kw">if</span> secret:
+        data[<span class="st">"client_secret"</span>] = secret
+
+    resp = req.<span class="fn">post</span>(
+        <span class="fn">_kc_url</span>(<span class="st">"/token"</span>),
+        data=data,
+        timeout=<span class="num">10</span>
+    )
+    resp.<span class="fn">raise_for_status</span>()  <span class="cm"># raises on 4xx/5xx</span>
+    <span class="kw">return</span> resp.<span class="fn">json</span>()
+    <span class="cm"># Returns dict with keys:</span>
+    <span class="cm"># access_token, id_token, refresh_token,</span>
+    <span class="cm"># expires_in, token_type, scope</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="orange">Back-Channel Token Exchange</h6>
+        <p>This is the most security-critical step. The authorization <code>code</code> from the callback URL is exchanged for real tokens via a <strong>direct server-to-server HTTP POST</strong> to Keycloak. The browser is never involved — this request goes from the Flask server directly to Keycloak.</p>
+
+        <div class="insight orange">
+          <strong>🔒 Why back-channel matters:</strong>
+          The authorization code in the callback URL is visible in the browser's address bar, server logs, and HTTP Referer headers. It is intentionally short-lived (seconds) and single-use. The actual tokens (which grant access) are returned only in this server-to-server response body — never in a URL, never visible to the browser.
+        </div>
+
+        <div class="insight blue mt-2">
+          <strong>📋 import requests as req — lazy + aliased:</strong>
+          Imported inside the function (lazy — only loads when called) and aliased as <code>req</code> to avoid shadowing Flask's <code>request</code> object which is already imported at module level. If it were <code>import requests</code>, writing <code>requests.post()</code> would work but reading the code near <code>request.args</code> (Flask's request) would be confusing.
+        </div>
+
+        <div class="insight green mt-2">
+          <strong>✅ resp.raise_for_status():</strong>
+          The <code>requests</code> library does not raise exceptions on HTTP error codes by default — a 400 or 500 from Keycloak would return normally. <code>raise_for_status()</code> converts any 4xx/5xx response into an <code>HTTPError</code> exception. The caller's <code>try/except</code> catches it and returns a 500 to the user with the error message. Java equivalent: checking <code>response.getStatusCode().isError()</code> and throwing.
+        </div>
+
+        <div class="insight purple mt-2">
+          <strong>🔑 code_verifier — completing the PKCE proof:</strong>
+          Keycloak receives the <code>code_verifier</code>, SHA-256 hashes it, and compares against the <code>code_challenge</code> stored when the login was initiated. Only the server that started the login knows the verifier. This proves the token exchange request comes from the same party that initiated the login — not an attacker who intercepted the code.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     BLOCK 5 — decode_id_token_claims + get_user_roles
+     ══════════════════════════════════════════════════════════ -->
+<div class="section-block">
+  <div class="section-label teal"><i class="bi bi-file-earmark-code"></i> Block 5 — JWT Decoding &amp; Role Extraction</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">decode_id_token_claims() + get_user_roles()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">decode_id_token_claims</span>(id_token: <span class="tp">str</span>) -> <span class="tp">dict</span>:
+    <span class="kw">try</span>:
+        <span class="cm"># JWT = header.payload.signature</span>
+        payload_b64 = id_token.<span class="fn">split</span>(<span class="st">"."</span>)[<span class="num">1</span>]
+
+        <span class="cm"># Restore base64 padding stripped by JWT spec</span>
+        padding     = <span class="num">4</span> - <span class="fn">len</span>(payload_b64) % <span class="num">4</span>
+        payload_b64 += <span class="st">"="</span> * (padding % <span class="num">4</span>)
+
+        <span class="kw">import</span> json
+        <span class="kw">return</span> json.<span class="fn">loads</span>(
+            base64.<span class="fn">urlsafe_b64decode</span>(payload_b64)
+        )
+    <span class="kw">except</span> Exception <span class="kw">as</span> exc:
+        logger.<span class="fn">warning</span>(<span class="st">"id_token decode failed: %s"</span>, exc)
+        <span class="kw">return</span> {}
+
+<span class="cm"># Decoded claims dict looks like:</span>
+<span class="cm"># {</span>
+<span class="cm">#   "sub":                "user-uuid-123",</span>
+<span class="cm">#   "preferred_username": "admin.rag",</span>
+<span class="cm">#   "email":              "admin@example.com",</span>
+<span class="cm">#   "name":               "Admin User",</span>
+<span class="cm">#   "realm_access": {</span>
+<span class="cm">#     "roles": ["rag-user", "rag-admin"]</span>
+<span class="cm">#   },</span>
+<span class="cm">#   "iss": "http://localhost:8080/realms/rag-explainer",</span>
+<span class="cm">#   "exp": 1716123456</span>
+<span class="cm"># }</span>
+
+<span class="kw">def</span> <span class="fn">get_user_roles</span>(claims: <span class="tp">dict</span>) -> <span class="tp">list</span>:
+    <span class="kw">return</span> claims.<span class="fn">get</span>(<span class="st">"realm_access"</span>, {})\
+                  .<span class="fn">get</span>(<span class="st">"roles"</span>, [])
+    <span class="cm"># ⚠️ Returns [] if User Realm Role Mapper</span>
+    <span class="cm">#    is not configured in Keycloak 26</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="teal">JWT Payload Decoding &amp; Role Extraction</h6>
+        <p>A JWT has three sections separated by dots: <code>header.payload.signature</code>. This function extracts and decodes only the payload — the middle section containing the user's claims.</p>
+
+        <div class="insight teal">
+          <strong>🔬 The base64 padding problem:</strong>
+          Standard base64 always produces output whose length is a multiple of 4, padding with <code>=</code> signs. JWT's base64url strips these padding characters to make tokens URL-safe. Python's decoder requires the padding back. The formula <code>(4 - len % 4) % 4</code> calculates exactly how many <code>=</code> signs to restore — 0, 1, 2, or 3 — the outer <code>% 4</code> handles the edge case where the string is already the right length (would otherwise add 4 equals signs instead of 0).
+        </div>
+
+        <div class="insight green mt-2">
+          <strong>✅ Why no signature verification?</strong>
+          The ID token was received directly from Keycloak's token endpoint in the back-channel POST response — server to server over HTTPS. The TLS transport layer guarantees authenticity. Signature verification is essential when tokens arrive from untrusted sources (e.g. a Bearer token in a user's request header). Here the trust is established by the HTTPS connection to Keycloak.
+        </div>
+
+        <div class="insight orange mt-2">
+          <strong>⚠️ get_user_roles() — the Keycloak 26 gotcha:</strong>
+          <code>claims.get("realm_access", {}).get("roles", [])</code> — chained <code>.get()</code> calls with safe defaults. If <code>realm_access</code> is absent, the first <code>.get()</code> returns <code>{}</code> (empty dict), then <code>.get("roles", [])</code> on an empty dict returns <code>[]</code>. This only returns actual roles if the <strong>User Realm Role Mapper</strong> is manually added to the client's dedicated scope in Keycloak 26. Without it, this always returns <code>[]</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     BLOCK 6 — build_logout_url
+     ══════════════════════════════════════════════════════════ -->
+<div class="section-block">
+  <div class="section-label blue"><i class="bi bi-box-arrow-right"></i> Block 6 — Logout URL Builder</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">build_logout_url()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">build_logout_url</span>():
+    redirect_uri = (
+        current_app.config[<span class="st">"APP_BASE_URL"</span>] + <span class="st">"/"</span>
+    )
+    <span class="cm"># Must read BEFORE session.clear() in logout()</span>
+    id_token_hint = session.<span class="fn">get</span>(<span class="st">"id_token"</span>, <span class="st">""</span>)
+
+    base = (
+        <span class="fn">_kc_url</span>(<span class="st">"/logout"</span>)
+        + <span class="fn">f</span><span class="st">"?post_logout_redirect_uri={redirect_uri}"</span>
+        + <span class="fn">f</span><span class="st">"&amp;client_id={current_app.config['KC_CLIENT_ID']}"</span>
+    )
+
+    <span class="kw">if</span> id_token_hint:
+        base += <span class="fn">f</span><span class="st">"&amp;id_token_hint={id_token_hint}"</span>
+
+    <span class="kw">return</span> base
+
+
+<span class="cm"># In auth.py logout() route — ORDER MATTERS:</span>
+<span class="cm">#</span>
+<span class="cm"># logout_url = build_logout_url()  ← reads session FIRST</span>
+<span class="cm"># session.clear()                  ← THEN clears</span>
+<span class="cm"># return redirect(logout_url)      ← THEN redirects</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="blue">Logout URL Construction</h6>
+        <p>Builds the Keycloak RP-Initiated Logout URL. When the user clicks logout, Flask redirects to this URL — Keycloak terminates the SSO session on its end and redirects back to the app homepage.</p>
+
+        <div class="insight orange">
+          <strong>⚠️ Critical order dependency:</strong>
+          <code>build_logout_url()</code> reads <code>session.get("id_token")</code>. In <code>auth.py</code>'s <code>logout()</code> route, this function is called <em>before</em> <code>session.clear()</code>. If the order were reversed — clear first, then build URL — the session would be empty and <code>id_token_hint</code> would always be an empty string. Keycloak needs the <code>id_token_hint</code> to identify which SSO session to terminate.
+        </div>
+
+        <div class="insight blue mt-2">
+          <strong>📋 id_token_hint parameter:</strong>
+          The <code>id_token_hint</code> is the original ID token issued at login. Keycloak uses it to identify the specific SSO session to invalidate. Without it, Keycloak may not know which session to end — especially important when a user has multiple active sessions across different devices. It also prevents Keycloak from showing a "are you sure you want to log out?" confirmation page.
+        </div>
+
+        <div class="insight green mt-2">
+          <strong>🔄 post_logout_redirect_uri:</strong>
+          After Keycloak invalidates the session it redirects the browser back to this URL — the app homepage <code>/</code>. This URI must be registered in Keycloak's client settings under "Valid post logout redirect URIs" or Keycloak will reject the logout request with an error.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     BLOCK 7 — login_required decorator
+     ══════════════════════════════════════════════════════════ -->
+<div class="section-block">
+  <div class="section-label purple"><i class="bi bi-person-check-fill"></i> Block 7 — @login_required Decorator</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">login_required()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">login_required</span>(f):
+    <span class="dec">@wraps</span>(f)          <span class="cm"># preserve __name__, __doc__</span>
+    <span class="kw">def</span> <span class="fn">decorated</span>(*args, **kwargs):
+        <span class="kw">if not</span> session.<span class="fn">get</span>(<span class="st">"user"</span>):
+            <span class="cm"># Remember where they were going</span>
+            session[<span class="st">"next_url"</span>] = request.url
+            <span class="kw">return</span> <span class="fn">redirect</span>(<span class="fn">url_for</span>(<span class="st">"auth.login"</span>))
+        <span class="kw">return</span> <span class="fn">f</span>(*args, **kwargs)
+    <span class="kw">return</span> decorated
+
+
+<span class="cm"># Usage:</span>
+<span class="dec">@chat_bp.route</span>(<span class="st">"/"</span>)
+<span class="dec">@login_required</span>           <span class="cm"># ← wraps index()</span>
+<span class="kw">def</span> <span class="fn">index</span>():
+    <span class="kw">return</span> <span class="fn">render_template</span>(<span class="st">"chat.html"</span>, ...)
+
+
+<span class="cm"># Python desugars the above to:</span>
+<span class="cm"># index = login_required(index)</span>
+<span class="cm"># index is now decorated() — not the original</span>
+<span class="cm">#</span>
+<span class="cm"># Execution when request arrives:</span>
+<span class="cm"># decorated() runs</span>
+<span class="cm">#   → session.get("user") is None?</span>
+<span class="cm">#     → save next_url, redirect to /auth/login</span>
+<span class="cm">#   → session has user?</span>
+<span class="cm">#     → f() → original index() runs</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="purple">@login_required — Authentication Decorator</h6>
+        <p>A decorator is a function that takes another function and returns a replacement. <code>login_required(f)</code> receives the route function, wraps it in <code>decorated()</code> which runs the authentication check first, then calls the original function if the check passes.</p>
+
+        <div class="insight purple">
+          <strong>🏗️ Spring Security equivalent:</strong>
+          This is Python's equivalent of Spring Security's <code>SecurityFilterChain</code> at the method level. In Spring, filters intercept globally — every request passes through the chain. Here each route carries its own security annotation. The trade-off: more explicit and visible, but requires discipline to apply consistently — there's no global fallback.
+        </div>
+
+        <div class="insight blue mt-2">
+          <strong>📋 @wraps(f) — why it matters:</strong>
+          Without <code>@wraps(f)</code>, every decorated function would have <code>__name__ = "decorated"</code>. Flask uses the function's <code>__name__</code> as the endpoint name for <code>url_for()</code> routing. If two routes both became <code>"decorated"</code>, Flask would throw <code>AssertionError: View function mapping is overwriting an existing endpoint function</code>. <code>@wraps</code> copies the original function's <code>__name__</code>, <code>__doc__</code>, and other metadata to the wrapper.
+        </div>
+
+        <div class="insight green mt-2">
+          <strong>↩️ next_url — SavedRequest pattern:</strong>
+          <code>session["next_url"] = request.url</code> saves the full URL the user was trying to reach. After successful login, <code>callback()</code> reads <code>session.pop("next_url")</code> and redirects there. Identical to Spring's <code>SavedRequestAwareAuthenticationSuccessHandler</code> — the user ends up exactly where they intended, not on a generic home page.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     BLOCK 8 — role_required decorator
+     ══════════════════════════════════════════════════════════ -->
+<div class="section-block">
+  <div class="section-label red"><i class="bi bi-shield-fill-check"></i> Block 8 — @role_required Decorator Factory</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">role_required() — decorator factory</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">role_required</span>(*roles):      <span class="cm"># ① factory</span>
+    <span class="kw">def</span> <span class="fn">decorator</span>(f):             <span class="cm"># ② decorator</span>
+        <span class="dec">@wraps</span>(f)
+        <span class="dec">@login_required</span>            <span class="cm"># ③ AuthN first</span>
+        <span class="kw">def</span> <span class="fn">decorated</span>(*args, **kwargs):
+            user_roles = session.<span class="fn">get</span>(<span class="st">"roles"</span>, [])
+            <span class="kw">if not</span> <span class="fn">any</span>(r <span class="kw">in</span> user_roles
+                       <span class="kw">for</span> r <span class="kw">in</span> roles):
+                <span class="kw">from</span> flask <span class="kw">import</span> render_template
+                <span class="kw">return</span> <span class="fn">render_template</span>(
+                    <span class="st">"403.html"</span>), <span class="num">403</span>
+            <span class="kw">return</span> <span class="fn">f</span>(*args, **kwargs)
+        <span class="kw">return</span> decorated
+    <span class="kw">return</span> decorator
+
+
+<span class="cm"># Usage on admin route:</span>
+<span class="dec">@admin_bp.route</span>(<span class="st">"/"</span>)
+<span class="dec">@role_required</span>(<span class="st">"rag-admin"</span>)
+<span class="kw">def</span> <span class="fn">index</span>():
+    ...
+
+<span class="cm"># Python desugars to:</span>
+<span class="cm"># index = role_required("rag-admin")(index)</span>
+<span class="cm">#       = decorator(index)</span>
+<span class="cm">#       = decorated  (with login_required inside)</span>
+<span class="cm">#</span>
+<span class="cm"># Execution order when request arrives:</span>
+<span class="cm"># decorated() → login check → role check → index()</span>
+<span class="cm">#</span>
+<span class="cm"># *roles allows multiple roles:</span>
+<span class="cm"># @role_required("rag-admin", "super-admin")</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="red">@role_required — Authorization Decorator Factory</h6>
+        <p>This is one level more complex than <code>@login_required</code> — it is a <strong>decorator factory</strong>. Calling <code>role_required("rag-admin")</code> returns a decorator. That decorator then wraps the route function. Three nested functions are required to achieve parameterised decoration.</p>
+
+        <div class="insight red">
+          <strong>🏗️ Three-layer nesting explained:</strong>
+          <strong>① <code>role_required(*roles)</code></strong> — the factory. Called with the role name(s) at decoration time. <code>*roles</code> is a variadic parameter — captures all positional arguments into a tuple, enabling <code>@role_required("admin", "super-admin")</code>.<br><br>
+          <strong>② <code>decorator(f)</code></strong> — the actual decorator. Receives the route function. Returned by the factory.<br><br>
+          <strong>③ <code>decorated(*args, **kwargs)</code></strong> — the wrapper. Runs on every request. Checks roles, calls original if authorised.
+        </div>
+
+        <div class="insight purple mt-2">
+          <strong>🔗 @login_required stacked inside:</strong>
+          <code>@login_required</code> is applied to <code>decorated</code> inside the factory. This means every role-protected route automatically gets authentication checked first — you cannot reach the role check without being authenticated. The execution order is: <strong>AuthN → AuthZ → Controller</strong>. Identical to Spring's filter ordering: <code>AuthenticationFilter</code> always runs before <code>AuthorizationFilter</code>.
+        </div>
+
+        <div class="insight blue mt-2">
+          <strong>📋 any(r in user_roles for r in roles):</strong>
+          A Python generator expression inside <code>any()</code>. Iterates over the required roles tuple and returns <code>True</code> as soon as one match is found — short-circuits like Java's <code>Stream.anyMatch()</code>. <code>not any(...)</code> means "none of the required roles are present" → 403. The `, 403` after <code>render_template()</code> is Flask's tuple response syntax — template body plus HTTP status code.
+        </div>
+
+        <div class="insight orange mt-2">
+          <strong>⚠️ Spring AOP analogy:</strong>
+          This is Python's equivalent of <code>@PreAuthorize("hasRole('ADMIN')")</code> — but implemented without bytecode enhancement or proxy generation. Because Python functions are first-class values, the decorator pattern achieves the same cross-cutting authorisation in plain Python with no framework infrastructure.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="height:1.5rem;"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.screenshot-img').forEach(img => {
+  img.addEventListener('click', function () { this.classList.toggle('zoomed'); });
+});
+</script>
+{% endblock %}

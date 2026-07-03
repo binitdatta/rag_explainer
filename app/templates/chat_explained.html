@@ -1,0 +1,622 @@
+{% extends "base.html" %}
+{% block title %}chat.py — Deep Dive{% endblock %}
+
+{% block head_extra %}
+<style>
+.chat-hero {
+  background: linear-gradient(135deg, #0d47a1 0%, #1565c0 35%, #1976d2 65%, #00acc1 100%);
+  border-radius: 20px; padding: 3rem 2.5rem; color: #fff;
+  position: relative; overflow: hidden; margin-bottom: 2.5rem;
+}
+.chat-hero::before {
+  content:''; position:absolute; inset:0;
+  background: radial-gradient(circle at 78% 35%, rgba(255,255,255,.07) 0%, transparent 55%);
+}
+.chat-hero h1 { font-size:2.2rem; font-weight:800; letter-spacing:-1px; }
+.chat-hero p  { font-size:1rem; opacity:.88; max-width:680px; }
+.chat-hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600; margin-bottom:1rem;
+}
+.route-bar { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:2rem; }
+.rb { display:inline-flex; align-items:center; gap:.4rem; font-family:'JetBrains Mono',monospace; font-size:.75rem; font-weight:700; border-radius:8px; padding:.3rem .8rem; }
+.rb.get  { background:#e8f5e9; color:#1b5e20; border:1px solid #a5d6a7; }
+.rb.post { background:#e3f2fd; color:#0d47a1; border:1px solid #90caf9; }
+.rb.sse  { background:#fff3e0; color:#e65100; border:1px solid #ffcc80; }
+.rb-badge { font-size:.62rem; font-weight:800; border-radius:4px; padding:1px 5px; }
+.rb.get  .rb-badge { background:#2e7d32; color:#fff; }
+.rb.post .rb-badge { background:#1565c0; color:#fff; }
+.rb.sse  .rb-badge { background:#e65100; color:#fff; }
+.section-block { margin-bottom: 2rem; }
+.section-label { font-size:.72rem; font-weight:800; letter-spacing:.8px; text-transform:uppercase; margin-bottom:.6rem; display:flex; align-items:center; gap:.5rem; }
+.section-label.blue   { color:#1565c0; }
+.section-label.orange { color:#e65100; }
+.section-label.green  { color:#2e7d32; }
+.section-label.purple { color:#6a1b9a; }
+.section-label.teal   { color:#004d40; }
+.section-label.red    { color:#b71c1c; }
+.section-label.dark   { color:#37474f; }
+.section-label::after { content:''; flex:1; height:1px; background:currentColor; opacity:.2; border-radius:1px; }
+.code-panel { background:#0d1117; border-radius:14px; border:1px solid #30363d; overflow:hidden; }
+.code-panel-header { background:#161b22; border-bottom:1px solid #30363d; padding:.5rem 1rem; display:flex; align-items:center; gap:.5rem; }
+.code-panel-dot { width:10px; height:10px; border-radius:50%; }
+.code-panel-filename { font-family:'JetBrains Mono',monospace; font-size:.75rem; color:#8b949e; margin-left:.25rem; }
+.code-panel pre { margin:0; padding:1.1rem 1.25rem; font-family:'JetBrains Mono',monospace; font-size:.77rem; line-height:1.75; color:#c9d1d9; overflow-x:auto; white-space:pre; }
+.code-panel .cm  { color:#8b949e; font-style:italic; }
+.code-panel .kw  { color:#ff7b72; }
+.code-panel .fn  { color:#d2a8ff; }
+.code-panel .st  { color:#a5d6ff; }
+.code-panel .num { color:#79c0ff; }
+.code-panel .imp { color:#7ee787; }
+.code-panel .tp  { color:#79c0ff; }
+.code-panel .dec { color:#ffa657; }
+.exp-panel { background:#fff; border:1px solid var(--rag-border); border-radius:14px; padding:1.4rem; height:100%; }
+.exp-panel h6 { font-weight:800; font-size:.92rem; margin-bottom:.6rem; }
+.exp-panel h6.blue   { color:#0d47a1; } .exp-panel h6.orange { color:#bf360c; }
+.exp-panel h6.green  { color:#1b5e20; } .exp-panel h6.purple { color:#4a148c; }
+.exp-panel h6.teal   { color:#004d40; } .exp-panel h6.red    { color:#b71c1c; }
+.exp-panel h6.dark   { color:#37474f; }
+.exp-panel p { font-size:.85rem; color:#37474f; line-height:1.75; margin-bottom:.6rem; }
+.exp-panel p:last-child { margin-bottom:0; }
+.exp-panel code { font-family:'JetBrains Mono',monospace; font-size:.78em; background:#e3f2fd; color:#0d47a1; border-radius:4px; padding:1px 5px; }
+.insight { border-radius:9px; padding:.7rem 1rem; margin-top:.65rem; border-left:3px solid; font-size:.82rem; line-height:1.65; }
+.insight.blue   { background:#e3f2fd; border-color:#1565c0; color:#37474f; }
+.insight.orange { background:#fff3e0; border-color:#e65100; color:#37474f; }
+.insight.green  { background:#e8f5e9; border-color:#2e7d32; color:#37474f; }
+.insight.purple { background:#f3e5f5; border-color:#6a1b9a; color:#37474f; }
+.insight.teal   { background:#e0f2f1; border-color:#004d40; color:#37474f; }
+.insight.red    { background:#ffebee; border-color:#b71c1c; color:#37474f; }
+.insight strong { display:block; margin-bottom:.2rem; }
+.xstep { display:flex; align-items:flex-start; gap:.75rem; padding:.5rem 0; border-bottom:1px dashed var(--rag-border); font-size:.83rem; color:#37474f; }
+.xstep:last-child { border-bottom:none; }
+.xstep-num { width:26px; height:26px; min-width:26px; border-radius:50%; color:#fff; font-weight:800; font-size:.75rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="chat-hero">
+  <div class="chat-hero-badge"><i class="bi bi-chat-dots-fill"></i> Source Code Deep Dive</div>
+  <h1>chat.py — Explained</h1>
+  <p>Every function in the chat blueprint dissected — Blueprint setup, JSON request parsing, the inner SSE generator, RAG retrieval, prompt assembly, Anthropic streaming, and the context-capture pattern.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<div class="route-bar">
+  <span class="rb get"><span class="rb-badge">GET</span> /chat/</span>
+  <span class="rb sse"><span class="rb-badge">SSE</span> /chat/query (POST)</span>
+</div>
+
+<!-- BLOCK 1 — Imports & Blueprint -->
+<div class="section-block">
+  <div class="section-label blue"><i class="bi bi-box-seam"></i> Block 1 — Imports &amp; Blueprint Setup</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">app/routes/chat.py — imports &amp; setup</span>
+        </div>
+        <pre><span class="cm">"""
+app/routes/chat.py
+RAG chat endpoint — retrieve context,
+call Anthropic, stream SSE response.
+"""</span>
+<span class="kw">import</span> <span class="imp">json</span>     <span class="cm"># dumps() for SSE context event payload</span>
+<span class="kw">import</span> <span class="imp">logging</span>  <span class="cm"># structured log output</span>
+<span class="kw">import</span> <span class="imp">os</span>       <span class="cm"># os.getenv() for ANTHROPIC_API_KEY</span>
+<span class="kw">import</span> <span class="imp">time</span>     <span class="cm"># perf_counter() timing</span>
+<span class="kw">from</span> flask <span class="kw">import</span> (
+    Blueprint, current_app, render_template,
+    request, Response, session,
+    stream_with_context,
+)
+<span class="kw">from</span> app.services.auth_service <span class="kw">import</span> login_required
+<span class="kw">from</span> app.services.rag_service <span class="kw">import</span> (
+    list_collections, retrieve_context
+)
+
+chat_bp = <span class="fn">Blueprint</span>(
+    <span class="st">"chat"</span>, __name__,
+    url_prefix=<span class="st">"/chat"</span>
+)
+logger = logging.<span class="fn">getLogger</span>(<span class="st">"rag_explainer.chat"</span>)</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="blue">Blueprint Setup &amp; Import Responsibilities</h6>
+        <p>A lean import set — all Standard Library except Flask, auth_service, and rag_service. The heavy <code>anthropic</code> SDK is intentionally absent — it's imported lazily inside the generator function only when an API key is present and a query is ready to send.</p>
+        <div class="insight blue">
+          <strong>📦 Why each import:</strong>
+          <code>json</code> — <code>json.dumps(chunks)</code> serialises the list of retrieved text chunks into a JSON string for the <code>event: context</code> SSE payload<br>
+          <code>os</code> — <code>os.getenv("ANTHROPIC_API_KEY", "")</code> reads the API key from environment at query time, not at startup<br>
+          <code>stream_with_context</code> — preserves Flask request context (session, current_app) for the entire duration of the SSE stream — critical for generators that yield over several seconds
+        </div>
+        <div class="insight green mt-2">
+          <strong>📋 logger name "rag_explainer.chat":</strong>
+          Explicit logger name instead of <code>__name__</code> (which would give <code>"app.routes.chat"</code>). Using <code>"rag_explainer.chat"</code> puts it under the <code>rag_explainer.*</code> hierarchy configured in <code>logging_config.py</code> — ensuring it writes to the rotating file log at DEBUG+ and to console at INFO+. All <code>CHAT |</code> structured log entries appear in <code>logs/rag_explainer.log</code>.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>🗂️ Only @login_required — not @role_required:</strong>
+          Both <code>rag-admin</code> and <code>rag-user</code> roles can use the chat interface. The distinction is: admins can upload documents (admin blueprint), users can only query them (chat blueprint). Using <code>@login_required</code> on chat routes means any authenticated user — regardless of role — can ask questions. This is the intended access model.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 2 — index() -->
+<div class="section-block">
+  <div class="section-label green"><i class="bi bi-house-door"></i> Block 2 — GET /chat/ — Chat Dashboard Route</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">index() — GET /chat/</span>
+        </div>
+        <pre><span class="dec">@chat_bp.route</span>(<span class="st">"/"</span>)
+<span class="dec">@login_required</span>
+<span class="kw">def</span> <span class="fn">index</span>():
+    collections = <span class="fn">list_collections</span>(
+        current_app.config[<span class="st">"CHROMA_PATH"</span>]
+    )
+    roles = session.<span class="fn">get</span>(<span class="st">"roles"</span>, [])
+
+    logger.<span class="fn">debug</span>(
+        <span class="st">"CHAT | PAGE LOAD | user=%s collections=%s"</span>,
+        session.<span class="fn">get</span>(<span class="st">"user"</span>, {}).<span class="fn">get</span>(<span class="st">"username"</span>),
+        collections
+    )
+
+    <span class="kw">return</span> <span class="fn">render_template</span>(
+        <span class="st">"chat.html"</span>,
+        user=session.<span class="fn">get</span>(<span class="st">"user"</span>),
+        roles=roles,
+        collections=collections,
+        is_admin=<span class="st">"rag-admin"</span> <span class="kw">in</span> roles
+    )
+
+
+<span class="cm"># Template receives 4 variables:</span>
+<span class="cm"># user        → {"username": "admin.rag", "email": ...}</span>
+<span class="cm"># roles       → ["rag-user", "rag-admin"]</span>
+<span class="cm"># collections → ["Real_Football", "Q3_Sales_Policy"]</span>
+<span class="cm"># is_admin    → True / False (boolean)</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="green">Chat Dashboard — Collection Sidebar Population</h6>
+        <p>Renders the chat interface with the collection sidebar pre-populated. One key variable — <code>is_admin</code> — controls which UI elements the Jinja2 template shows, avoiding duplicate role-checking logic in the template itself.</p>
+        <div class="insight green">
+          <strong>📋 is_admin="rag-admin" in roles:</strong>
+          Python's <code>in</code> operator on a list checks membership — returns <code>True</code> if <code>"rag-admin"</code> is in the roles list, <code>False</code> otherwise. This boolean is passed as <code>is_admin</code> to the template. Inside <code>chat.html</code>, Jinja2 uses it as <code>{% if is_admin %}...{% endif %}</code> to show or hide admin-only UI elements like an "Upload more documents" link. Java Spring MVC equivalent: <code>model.addAttribute("isAdmin", roles.contains("rag-admin"))</code>.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>📋 session.get("user", {}).get("username"):</strong>
+          Chained <code>.get()</code> calls with safe defaults — defensive programming. <code>session.get("user", {})</code> returns an empty dict if the user key is absent (shouldn't happen since <code>@login_required</code> guarantees it, but defensive). <code>.get("username")</code> on the dict returns <code>None</code> if absent rather than raising <code>KeyError</code>. Python equivalent of Java's <code>Optional.ofNullable(session.get("user")).map(u -> u.get("username")).orElse(null)</code>.
+        </div>
+        <div class="insight teal mt-2">
+          <strong>🔍 Logged at DEBUG not INFO:</strong>
+          Page loads are high-frequency, low-signal events. Logging at DEBUG means this line only appears in the file log (DEBUG+) not the console (INFO+). This prevents console spam on every page navigation while still capturing the data for file-based debugging and audit. Compare with query events which log at INFO — they carry meaningful operational data worth seeing in real time.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 3 — query() outer function -->
+<div class="section-block">
+  <div class="section-label orange"><i class="bi bi-send"></i> Block 3 — POST /chat/query — Request Parsing &amp; Setup</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">query() — outer function, request parsing</span>
+        </div>
+        <pre><span class="dec">@chat_bp.route</span>(<span class="st">"/query"</span>, methods=[<span class="st">"POST"</span>])
+<span class="dec">@login_required</span>
+<span class="kw">def</span> <span class="fn">query</span>():
+    <span class="cm"># Parse JSON body — force=True accepts even if Content-Type</span>
+    <span class="cm"># header is missing; silent=True returns None on parse error</span>
+    body = request.<span class="fn">get_json</span>(
+        force=<span class="kw">True</span>, silent=<span class="kw">True</span>) <span class="kw">or</span> {}
+
+    question   = (body.<span class="fn">get</span>(<span class="st">"question"</span>) <span class="kw">or</span> <span class="st">""</span>).<span class="fn">strip</span>()
+    collection = body.<span class="fn">get</span>(<span class="st">"collection"</span>) <span class="kw">or</span> <span class="kw">None</span>
+    user       = session.<span class="fn">get</span>(<span class="st">"user"</span>, {}).<span class="fn">get</span>(
+                     <span class="st">"username"</span>, <span class="st">"unknown"</span>)
+
+    <span class="cm"># Guard: empty question → immediate error SSE stream</span>
+    <span class="kw">if not</span> question:
+        logger.<span class="fn">warning</span>(
+            <span class="st">"CHAT | EMPTY QUESTION | user=%s"</span>, user)
+        <span class="kw">def</span> <span class="fn">_err</span>():
+            <span class="kw">yield</span> <span class="st">"event: error\ndata: Empty question\n\n"</span>
+        <span class="kw">return</span> <span class="fn">Response</span>(
+            <span class="fn">stream_with_context</span>(<span class="fn">_err</span>()),
+            mimetype=<span class="st">"text/event-stream"</span>
+        )
+
+    logger.<span class="fn">info</span>(
+        <span class="st">"CHAT | QUERY START | user=%s question=%r collection=%s"</span>,
+        user, question[:<span class="num">100</span>], collection <span class="kw">or</span> <span class="st">"ALL"</span>
+    )
+
+    <span class="cm"># ⚠️ CRITICAL: capture config BEFORE defining generate()</span>
+    <span class="cm"># Flask request context may be gone after first yield</span>
+    chroma_path = current_app.config[<span class="st">"CHROMA_PATH"</span>]
+    embed_model = current_app.config[<span class="st">"EMBED_MODEL"</span>]</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="orange">Outer query() — JSON Parsing, Validation &amp; Context Capture</h6>
+        <p>The outer <code>query()</code> function runs synchronously and quickly. Its job is to parse the request, validate inputs, capture config, and return a streaming response. The actual work happens inside the inner <code>generate()</code> generator.</p>
+        <div class="insight orange">
+          <strong>📋 request.get_json(force=True, silent=True) or {}:</strong>
+          <code>force=True</code> — parses as JSON even if <code>Content-Type</code> header is not <code>application/json</code> (some HTTP clients omit it). <code>silent=True</code> — returns <code>None</code> on parse failure instead of raising <code>400 BadRequest</code>. The <code>or {}</code> converts <code>None</code> to an empty dict — so all subsequent <code>.get()</code> calls are safe. Java: <code>@RequestBody(required=false) Map body</code> with <code>Optional.ofNullable(body).orElse(Map.of())</code>.
+        </div>
+        <div class="insight purple mt-2">
+          <strong>🐍 (body.get("question") or "").strip():</strong>
+          Two-stage defensive extraction. <code>body.get("question")</code> returns <code>None</code> if the key is absent. <code>None or ""</code> evaluates to <code>""</code> — Python's <code>or</code> returns the first truthy value. <code>.strip()</code> removes leading/trailing whitespace. A question of just spaces would pass <code>if not None</code> but fail <code>if not "".strip()</code>. All three cases (key absent, null value, whitespace-only) result in the empty question guard firing.
+        </div>
+        <div class="insight red mt-2">
+          <strong>⚠️ Config captured BEFORE generate() is defined — critical:</strong>
+          <code>chroma_path = current_app.config["CHROMA_PATH"]</code> runs in the outer function where the Flask request context is still active. The inner <code>generate()</code> function closes over these local variables. If <code>current_app.config</code> were accessed inside <code>generate()</code> after the first <code>yield</code>, Flask might have already torn down the request context — causing <code>RuntimeError: Working outside of application context</code>. Capture first, yield later.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 4 — generate() retrieve + prompt -->
+<div class="section-block">
+  <div class="section-label teal"><i class="bi bi-search"></i> Block 4 — generate() — Vector Retrieval &amp; Prompt Assembly</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">generate() — retrieval + prompt assembly</span>
+        </div>
+        <pre>    <span class="kw">def</span> <span class="fn">generate</span>():           <span class="cm"># inner generator function</span>
+        t_total = time.<span class="fn">perf_counter</span>()
+        <span class="kw">try</span>:
+            <span class="cm"># ── Step 1: Retrieve from ChromaDB ────────────</span>
+            <span class="kw">yield</span> <span class="st">"event: status\ndata: 🔍 Retrieving…\n\n"</span>
+            t_retrieve = time.<span class="fn">perf_counter</span>()
+            chunks = <span class="fn">retrieve_context</span>(
+                query=question,           <span class="cm"># closed-over var</span>
+                chroma_path=chroma_path,  <span class="cm"># closed-over var</span>
+                embed_model=embed_model,  <span class="cm"># closed-over var</span>
+                collection_name=collection,
+                top_k=<span class="num">5</span>,
+            )
+            retrieve_ms = <span class="fn">int</span>(
+                (time.<span class="fn">perf_counter</span>() - t_retrieve) * <span class="num">1000</span>)
+
+            <span class="kw">if not</span> chunks:
+                <span class="kw">yield</span> <span class="st">"event: status\ndata: ⚠️ No documents.\n\n"</span>
+                <span class="kw">yield</span> <span class="st">"event: done\ndata: \n\n"</span>
+                <span class="kw">return</span>       <span class="cm"># exits generator — StopIteration</span>
+
+            <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: status\ndata: 📚 Found {len(chunks)} passages.\n\n"</span>
+
+            <span class="cm"># ── Step 2: Assemble RAG prompt ────────────────</span>
+            context = <span class="st">"\n\n---\n\n"</span>.<span class="fn">join</span>(chunks)
+
+            system_prompt = (
+                <span class="st">"Answer using ONLY the provided context. "</span>
+                <span class="st">"Be concise. Cite the context."</span>
+            )
+            user_message = (
+                <span class="fn">f</span><span class="st">"Context documents:\n\n{context}\n\n"</span>
+                <span class="fn">f</span><span class="st">"---\n\nQuestion: {question}\n\nAnswer:"</span>
+            )
+
+            logger.<span class="fn">debug</span>(
+                <span class="st">"CHAT | PROMPT BUILT | user=%s prompt_chars=%d"</span>,
+                user,
+                <span class="fn">len</span>(system_prompt) + <span class="fn">len</span>(user_message)
+            )</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="teal">Inner Generator — Retrieval &amp; RAG Prompt Assembly</h6>
+        <p>The inner <code>generate()</code> function is a generator — containing <code>yield</code> makes it so. It closes over variables from the outer <code>query()</code> scope. Each <code>yield</code> immediately flushes an SSE event to the browser.</p>
+        <div class="insight teal">
+          <strong>🔒 Closure — how inner functions capture outer variables:</strong>
+          <code>generate()</code> uses <code>question</code>, <code>chroma_path</code>, <code>embed_model</code>, <code>collection</code>, and <code>user</code> — all defined in the outer <code>query()</code> function. These are captured in a <strong>closure</strong> — the inner function holds references to the outer function's local variables even after <code>query()</code> has returned. Java equivalent: a lambda capturing local variables — requires them to be effectively final.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>📋 "\n\n---\n\n".join(chunks):</strong>
+          Joins all retrieved text chunks into one string with a visual separator between them. <code>str.join(iterable)</code> — the separator string calls <code>join</code> on the list. Java: <code>String.join("\n\n---\n\n", chunks)</code>. The <code>---</code> separator helps Claude see where one source passage ends and the next begins in the context window.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🛑 return inside a generator:</strong>
+          A bare <code>return</code> inside a generator function raises <code>StopIteration</code> — signalling to the iterator that the generator is exhausted. Flask's <code>stream_with_context()</code> catches this and closes the HTTP response stream. The browser's <code>EventSource</code> receives the <code>event: done</code> event just before, closes the connection, and the chat UI updates accordingly.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>📐 System prompt + user_message structure:</strong>
+          The RAG prompt is split into two parts. The <code>system_prompt</code> sets Claude's behaviour globally — "answer only from context." The <code>user_message</code> provides the context chunks and the question. This separation uses Anthropic's recommended pattern: system for persona/constraints, user for the actual content. Claude sees the full context (14,000+ chars) before generating its answer.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 5 — Anthropic streaming -->
+<div class="section-block">
+  <div class="section-label red"><i class="bi bi-robot"></i> Block 5 — generate() — Anthropic API Streaming</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">generate() — Anthropic call + token streaming</span>
+        </div>
+        <pre>            <span class="cm"># ── Step 3: Call Anthropic API ─────────────────</span>
+            api_key = os.<span class="fn">getenv</span>(<span class="st">"ANTHROPIC_API_KEY"</span>, <span class="st">""</span>)
+            <span class="kw">if not</span> api_key:
+                <span class="kw">yield</span> <span class="st">"event: answer\ndata: ⚠️ No API key.\n\n"</span>
+                <span class="kw">yield</span> (<span class="st">"event: context\ndata: "</span>
+                       + json.<span class="fn">dumps</span>(chunks) + <span class="st">"\n\n"</span>)
+                <span class="kw">yield</span> <span class="st">"event: done\ndata: \n\n"</span>
+                <span class="kw">return</span>
+
+            <span class="kw">import</span> anthropic   <span class="cm"># lazy import — only when needed</span>
+            client = anthropic.<span class="fn">Anthropic</span>(api_key=api_key)
+            model  = <span class="st">"claude-sonnet-4-5"</span>
+
+            t_llm, full_answer, char_count = (
+                time.<span class="fn">perf_counter</span>(), <span class="st">""</span>, <span class="num">0</span>
+            )
+
+            <span class="kw">with</span> client.messages.<span class="fn">stream</span>(
+                model=model, max_tokens=<span class="num">1024</span>,
+                system=system_prompt,
+                messages=[{
+                    <span class="st">"role"</span>: <span class="st">"user"</span>,
+                    <span class="st">"content"</span>: user_message
+                }],
+            ) <span class="kw">as</span> stream:
+                <span class="kw">for</span> text <span class="kw">in</span> stream.text_stream:
+                    full_answer += text
+                    char_count  += <span class="fn">len</span>(text)
+                    safe = text.<span class="fn">replace</span>(<span class="st">"\n"</span>, <span class="st">"\\n"</span>)
+                    <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: answer\ndata: {safe}\n\n"</span>
+
+            llm_ms   = <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t_llm)   * <span class="num">1000</span>)
+            total_ms = <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t_total) * <span class="num">1000</span>)
+            logger.<span class="fn">info</span>(
+                <span class="st">"CHAT | LLM DONE | user=%s words=%d llm_ms=%d total_ms=%d"</span>,
+                user, <span class="fn">len</span>(full_answer.<span class="fn">split</span>()), llm_ms, total_ms
+            )
+
+            <span class="cm"># Send retrieved chunks to browser for display</span>
+            <span class="kw">yield</span> (<span class="st">"event: context\ndata: "</span>
+                   + json.<span class="fn">dumps</span>(chunks) + <span class="st">"\n\n"</span>)
+            <span class="kw">yield</span> <span class="st">"event: done\ndata: \n\n"</span>
+
+        <span class="kw">except</span> Exception <span class="kw">as</span> exc:
+            logger.<span class="fn">exception</span>(
+                <span class="st">"CHAT | QUERY ERROR | user=%s error=%s"</span>,
+                user, exc)
+            <span class="kw">yield</span> <span class="fn">f</span><span class="st">"event: error\ndata: ❌ {exc}\n\n"</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="red">Anthropic Streaming — Token-by-Token SSE Forwarding</h6>
+        <p>The innermost loop — iterates over Claude's streaming response one token at a time, immediately forwarding each token to the browser as an SSE event. This is what creates the real-time "typing" effect in the chat UI.</p>
+        <div class="insight red">
+          <strong>🤖 client.messages.stream() — the with statement:</strong>
+          <code>with client.messages.stream(...) as stream:</code> — the <code>with</code> statement is Python's context manager (equivalent to Java's try-with-resources). It guarantees the HTTP connection to Anthropic is opened on entry and properly closed on exit, even if an exception occurs. <code>stream.text_stream</code> is an iterator that yields one token string at a time as Anthropic sends them.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>🔤 text.replace("\n", "\\n") — SSE newline escaping:</strong>
+          Claude's answer may contain literal newlines (between paragraphs, in code blocks). SSE protocol uses <code>\n</code> as a field separator and <code>\n\n</code> as event terminator. A literal newline inside <code>data:</code> would split one SSE event into two malformed events. Replacing <code>\n</code> with the two-character string <code>\n</code> (backslash-n) keeps the token on a single <code>data:</code> line. The browser JS unescapes it when rendering.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>📡 event: context sent AFTER streaming completes:</strong>
+          The retrieved source chunks are sent as the second-to-last SSE event — after all answer tokens have been streamed. This is intentional: the browser renders the full answer first, then shows the source passages below it. Sending context first would block the answer appearance. The <code>json.dumps(chunks)</code> serialises the Python list to a JSON array string for the SSE payload.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🐍 t_llm, full_answer, char_count = (..., "", 0):</strong>
+          Python tuple unpacking — assigns three variables in one statement. Equivalent to three separate assignment lines. <code>full_answer</code> accumulates the complete response by string concatenation across all token iterations — used after streaming for word count logging. <code>char_count</code> independently tracks character count per token for more precise logging.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 6 — Return statement + SSE event map -->
+<div class="section-block">
+  <div class="section-label purple"><i class="bi bi-diagram-3"></i> Block 6 — Return Statement &amp; Complete SSE Event Map</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">query() — return statement + full SSE event sequence</span>
+        </div>
+        <pre>    <span class="cm"># Back in outer query() — return the SSE Response</span>
+    <span class="kw">return</span> <span class="fn">Response</span>(
+        <span class="fn">stream_with_context</span>(<span class="fn">generate</span>()),
+        mimetype=<span class="st">"text/event-stream"</span>,
+        headers={
+            <span class="st">"Cache-Control"</span>:    <span class="st">"no-cache"</span>,
+            <span class="st">"X-Accel-Buffering"</span>: <span class="st">"no"</span>
+        },
+    )
+
+
+<span class="cm"># ── Complete SSE event sequence for a successful query ──</span>
+<span class="cm">#</span>
+<span class="cm"># event: status</span>
+<span class="cm"># data: 🔍 Retrieving relevant context…</span>
+<span class="cm">#</span>
+<span class="cm"># event: status</span>
+<span class="cm"># data: 📚 Found 5 relevant passages. Generating…</span>
+<span class="cm">#</span>
+<span class="cm"># event: answer          ← one per Claude token</span>
+<span class="cm"># data: Based</span>
+<span class="cm">#</span>
+<span class="cm"># event: answer</span>
+<span class="cm"># data:  on</span>
+<span class="cm">#</span>
+<span class="cm"># event: answer          ← repeated ~200 times</span>
+<span class="cm"># data:  the</span>
+<span class="cm">#</span>
+<span class="cm"># event: context         ← after ALL answer tokens</span>
+<span class="cm"># data: ["chunk1 text", "chunk2 text", ...]</span>
+<span class="cm">#</span>
+<span class="cm"># event: done            ← signals browser to close</span>
+<span class="cm"># data:</span>
+<span class="cm">#</span>
+<span class="cm"># On error at any point:</span>
+<span class="cm"># event: error</span>
+<span class="cm"># data: ❌ error message here</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="purple">Return Statement &amp; Complete Query Lifecycle</h6>
+        <p>The outer <code>query()</code> function's return statement — wraps the generator with context preservation and creates the streaming HTTP response. Understanding the SSE event sequence explains exactly what the browser receives during a chat query.</p>
+        <div class="insight purple">
+          <strong>🔄 stream_with_context(generate()):</strong>
+          <code>generate()</code> is called here — creating the generator object (not executing it yet). <code>stream_with_context()</code> wraps it, keeping Flask's request context alive for the entire stream duration. <code>Response(..., mimetype="text/event-stream")</code> signals to the browser that this is an SSE connection. The browser's <code>EventSource</code> API handles reconnection and event parsing automatically.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>📡 5 distinct SSE event types and their browser handling:</strong>
+          <code>status</code> — shown in the chat UI status bar ("Retrieving…", "Found 5 passages")<br>
+          <code>answer</code> — appended token by token to the chat bubble (typing effect)<br>
+          <code>context</code> — parsed as JSON array, rendered as source passages below the answer<br>
+          <code>done</code> — tells browser JS to close EventSource, re-enable the input field<br>
+          <code>error</code> — shown as an error message, closes the connection
+        </div>
+        <div class="insight teal mt-2">
+          <strong>🕐 Why context event comes LAST (not first):</strong>
+          User experience design. If context chunks (thousands of characters) were sent before the answer tokens, the browser would render a wall of source text before showing the actual answer. By sending context after all answer tokens, the user sees the answer appearing naturally as Claude generates it, and the source passages appear below when complete. Functional order doesn't match visual priority — a deliberate UX choice.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🏗️ Spring equivalent of this entire pattern:</strong>
+          The closest Java equivalent is a Spring <code>@GetMapping</code> returning <code>SseEmitter</code> or a <code>ResponseBodyEmitter</code>, combined with a <code>CompletableFuture</code> on a separate thread to emit events asynchronously. Flask achieves the same in ~30 lines using Python generators — no thread management, no emitter lifecycle, no executor service needed.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 7 — Full flow summary -->
+<div class="section-block">
+  <div class="section-label dark"><i class="bi bi-arrow-repeat"></i> Block 7 — Complete Query-to-Answer Flow</div>
+  <div class="rag-card" style="background:linear-gradient(135deg,#e3f2fd 0%,#e8f5e9 50%,#f3e5f5 100%);">
+    <div class="rag-card-header">
+      <div class="rag-card-icon" style="background:#fff;">🔄</div>
+      <div>
+        <p class="rag-card-title">End-to-End: User Asks a Question</p>
+        <p class="rag-card-sub">From browser keystroke to streamed answer — every step</p>
+      </div>
+    </div>
+    <hr class="rag-divider" />
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div style="display:flex;flex-direction:column;gap:.4rem;">
+          <div class="xstep">
+            <div class="xstep-num" style="background:#6a1b9a;">1</div>
+            <div><strong>User types question, clicks Send</strong> — browser JS sends <code>POST /chat/query</code> with JSON body <code>{"question": "...", "collection": "Real_Football"}</code>.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#e65100;">2</div>
+            <div><strong>@login_required fires</strong> — checks <code>session["user"]</code>. Redirects to login if absent. Any authenticated user (both roles) proceeds.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#1565c0;">3</div>
+            <div><strong>query() parses request</strong> — <code>get_json()</code> extracts question and collection. Captures <code>chroma_path</code> and <code>embed_model</code> from <code>current_app.config</code>.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#2e7d32;">4</div>
+            <div><strong>generate() created — not yet running</strong> — <code>generate()</code> is defined as a closure, <code>stream_with_context(generate())</code> creates the generator object. <code>Response(...)</code> returned to Flask immediately.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#b71c1c;">5</div>
+            <div><strong>Flask starts iterating the generator</strong> — first <code>yield</code> fires: <code>event: status / data: 🔍 Retrieving…</code> flushed to browser.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#004d40;">6</div>
+            <div><strong>retrieve_context() runs</strong> — embeds question with MiniLM, cosine ANN search in ChromaDB, returns top-5 chunks. Second status event yielded.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#37474f;">7</div>
+            <div><strong>Anthropic API called</strong> — full RAG prompt (system + 5 chunks + question) sent to Claude Sonnet. <code>stream.text_stream</code> iterator begins.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#1565c0;">8</div>
+            <div><strong>~200 answer tokens yielded</strong> — each <code>event: answer</code> SSE event appends one token to the chat bubble. User sees the answer being typed in real time.</div>
+          </div>
+          <div class="xstep">
+            <div class="xstep-num" style="background:#1b5e20;">9</div>
+            <div><strong>context + done events sent</strong> — source chunks rendered below answer. Browser closes EventSource, re-enables input. Full round trip: ~3–15 seconds.</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="insight orange">
+          <strong>⚡ Why this feels instant despite the latency:</strong>
+          The user starts seeing the answer appear within 1–2 seconds of sending the question — while Claude is still generating. Without SSE streaming, the entire ~10-second LLM call would complete before the user saw anything. SSE turns a 10-second wait into a 1-second wait followed by 9 seconds of visible typing — dramatically better perceived performance with zero code complexity added on the client side.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>🔗 How closure makes the generator work:</strong>
+          When <code>query()</code> returns the <code>Response</code> object, the outer function's stack frame could theoretically be garbage collected. But the generator object holds a reference to the closure containing <code>question</code>, <code>chunks</code>, <code>chroma_path</code>, <code>embed_model</code>, and <code>user</code>. These stay alive as long as the generator is alive — which is as long as Flask is iterating it to stream the response.
+        </div>
+        <div class="insight red mt-2">
+          <strong>🛡️ Exception handling inside the generator:</strong>
+          The entire generator body is wrapped in <code>try/except Exception</code>. Any failure — ChromaDB connection error, Anthropic API timeout, network interruption — is caught, logged with <code>logger.exception()</code> (which includes the full stack trace), and yields <code>event: error</code> to the browser. The user sees an error message rather than a hanging spinner or a silent connection drop.
+        </div>
+        <div class="insight teal mt-2">
+          <strong>📊 Metrics captured per query:</strong>
+          <code>retrieve_ms</code> — ChromaDB ANN search duration<br>
+          <code>llm_ms</code> — time from first token to last token from Claude<br>
+          <code>total_ms</code> — full pipeline from query start to done event<br>
+          <code>answer_words</code> — word count of Claude's full response<br>
+          All logged as <code>CHAT | LLM DONE</code> structured event — queryable from the log file.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="height:1.5rem;"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.screenshot-img').forEach(img => {
+  img.addEventListener('click', function() { this.classList.toggle('zoomed'); });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,637 @@
+{% extends "base.html" %}
+{% block title %}rag_service.py — Deep Dive{% endblock %}
+
+{% block head_extra %}
+<style>
+.rag-svc-hero {
+  background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 35%, #00695c 70%, #1565c0 100%);
+  border-radius: 20px; padding: 3rem 2.5rem; color: #fff;
+  position: relative; overflow: hidden; margin-bottom: 2.5rem;
+}
+.rag-svc-hero::before {
+  content:''; position:absolute; inset:0;
+  background: radial-gradient(circle at 78% 35%, rgba(255,255,255,.07) 0%, transparent 55%);
+}
+.rag-svc-hero h1 { font-size:2.2rem; font-weight:800; letter-spacing:-1px; }
+.rag-svc-hero p  { font-size:1rem; opacity:.88; max-width:680px; }
+.rag-svc-hero-badge {
+  display:inline-flex; align-items:center; gap:.5rem;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.25);
+  border-radius:20px; padding:.3rem .9rem; font-size:.82rem; font-weight:600; margin-bottom:1rem;
+}
+.pipeline-bar { display:flex; align-items:stretch; margin-bottom:2rem; border-radius:12px; overflow:hidden; border:1px solid var(--rag-border); }
+.pipeline-step { flex:1; padding:.6rem .4rem; text-align:center; font-size:.7rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:.2rem; }
+.pipeline-step span { font-size:.62rem; font-weight:600; opacity:.85; }
+.ps1{background:#1565c0;color:#fff;} .ps2{background:#6a1b9a;color:#fff;}
+.ps3{background:#2e7d32;color:#fff;} .ps4{background:#00695c;color:#fff;}
+.ps5{background:#e65100;color:#fff;} .ps6{background:#c62828;color:#fff;}
+.ps7{background:#37474f;color:#fff;} .ps8{background:#1b5e20;color:#fff;}
+.section-block { margin-bottom: 2rem; }
+.section-label { font-size:.72rem; font-weight:800; letter-spacing:.8px; text-transform:uppercase; margin-bottom:.6rem; display:flex; align-items:center; gap:.5rem; }
+.section-label.blue   { color:#1565c0; }
+.section-label.purple { color:#6a1b9a; }
+.section-label.green  { color:#2e7d32; }
+.section-label.orange { color:#e65100; }
+.section-label.teal   { color:#004d40; }
+.section-label.red    { color:#b71c1c; }
+.section-label.dark   { color:#37474f; }
+.section-label.dkgreen{ color:#1b5e20; }
+.section-label::after { content:''; flex:1; height:1px; background:currentColor; opacity:.2; border-radius:1px; }
+.code-panel { background:#0d1117; border-radius:14px; border:1px solid #30363d; overflow:hidden; }
+.code-panel-header { background:#161b22; border-bottom:1px solid #30363d; padding:.5rem 1rem; display:flex; align-items:center; gap:.5rem; }
+.code-panel-dot { width:10px; height:10px; border-radius:50%; }
+.code-panel-filename { font-family:'JetBrains Mono',monospace; font-size:.75rem; color:#8b949e; margin-left:.25rem; }
+.code-panel pre { margin:0; padding:1.1rem 1.25rem; font-family:'JetBrains Mono',monospace; font-size:.77rem; line-height:1.75; color:#c9d1d9; overflow-x:auto; white-space:pre; }
+.code-panel .cm  { color:#8b949e; font-style:italic; }
+.code-panel .kw  { color:#ff7b72; }
+.code-panel .fn  { color:#d2a8ff; }
+.code-panel .st  { color:#a5d6ff; }
+.code-panel .num { color:#79c0ff; }
+.code-panel .imp { color:#7ee787; }
+.code-panel .tp  { color:#79c0ff; }
+.exp-panel { background:#fff; border:1px solid var(--rag-border); border-radius:14px; padding:1.4rem; height:100%; }
+.exp-panel h6 { font-weight:800; font-size:.92rem; margin-bottom:.6rem; }
+.exp-panel h6.blue   { color:#0d47a1; } .exp-panel h6.purple { color:#4a148c; }
+.exp-panel h6.green  { color:#1b5e20; } .exp-panel h6.orange { color:#bf360c; }
+.exp-panel h6.teal   { color:#004d40; } .exp-panel h6.red    { color:#b71c1c; }
+.exp-panel h6.dark   { color:#37474f; } .exp-panel h6.dkgreen{ color:#1b5e20; }
+.exp-panel p { font-size:.85rem; color:#37474f; line-height:1.75; margin-bottom:.6rem; }
+.exp-panel p:last-child { margin-bottom:0; }
+.exp-panel code { font-family:'JetBrains Mono',monospace; font-size:.78em; background:#e3f2fd; color:#0d47a1; border-radius:4px; padding:1px 5px; }
+.insight { border-radius:9px; padding:.7rem 1rem; margin-top:.65rem; border-left:3px solid; font-size:.82rem; line-height:1.65; }
+.insight.blue   { background:#e3f2fd; border-color:#1565c0; color:#37474f; }
+.insight.purple { background:#f3e5f5; border-color:#6a1b9a; color:#37474f; }
+.insight.green  { background:#e8f5e9; border-color:#2e7d32; color:#37474f; }
+.insight.orange { background:#fff3e0; border-color:#e65100; color:#37474f; }
+.insight.teal   { background:#e0f2f1; border-color:#004d40; color:#37474f; }
+.insight.red    { background:#ffebee; border-color:#b71c1c; color:#37474f; }
+.insight strong { display:block; margin-bottom:.2rem; }
+.xstep { display:flex; align-items:flex-start; gap:.75rem; padding:.5rem 0; border-bottom:1px dashed var(--rag-border); font-size:.83rem; color:#37474f; }
+.xstep:last-child { border-bottom:none; }
+.xstep-num { width:26px; height:26px; min-width:26px; border-radius:50%; color:#fff; font-weight:800; font-size:.75rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="rag-svc-hero">
+  <div class="rag-svc-hero-badge"><i class="bi bi-cpu-fill"></i> Source Code Deep Dive</div>
+  <h1>rag_service.py — Explained</h1>
+  <p>Every function in the RAG pipeline dissected — lazy loading, document parsing, sentence-aware chunking, batch embedding, ChromaDB storage, and ANN vector retrieval.</p>
+  <p class="mb-0" style="font-size:.82rem;opacity:.7;">
+    Logged in as <strong>{{ user.name }}</strong>
+    {% for r in roles if r in ['rag-admin','rag-user'] %}
+      &nbsp;<span style="background:rgba(255,255,255,.2);border-radius:10px;padding:2px 8px;font-size:.75rem;font-weight:700;">{{ r }}</span>
+    {% endfor %}
+  </p>
+</div>
+
+<div class="pipeline-bar mb-4">
+  <div class="pipeline-step ps1">📦<span>Imports</span></div>
+  <div class="pipeline-step ps2">🔄<span>Lazy Loaders</span></div>
+  <div class="pipeline-step ps3">📄<span>PDF Parser</span></div>
+  <div class="pipeline-step ps4">📝<span>DOCX Parser</span></div>
+  <div class="pipeline-step ps5">✂️<span>Chunker</span></div>
+  <div class="pipeline-step ps6">⚙️<span>SSE Pipeline</span></div>
+  <div class="pipeline-step ps7">🗄️<span>ChromaDB</span></div>
+  <div class="pipeline-step ps8">🔍<span>Retriever</span></div>
+</div>
+
+<!-- BLOCK 1 -->
+<div class="section-block">
+  <div class="section-label blue"><i class="bi bi-box-seam"></i> Block 1 — Imports &amp; Module-Level Globals</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">app/services/rag_service.py — imports &amp; globals</span>
+        </div>
+        <pre><span class="cm">"""
+RAG pipeline: parse → chunk → embed → store in ChromaDB
+Yields Server-Sent Event (SSE) progress strings.
+"""</span>
+<span class="kw">import</span> <span class="imp">logging</span>   <span class="cm"># structured log output</span>
+<span class="kw">import</span> <span class="imp">re</span>        <span class="cm"># regex — chunking + name sanitising</span>
+<span class="kw">import</span> <span class="imp">time</span>      <span class="cm"># perf_counter() for timing</span>
+<span class="kw">import</span> <span class="imp">uuid</span>      <span class="cm"># unique IDs for ChromaDB documents</span>
+<span class="kw">from</span> pathlib <span class="kw">import</span> <span class="imp">Path</span>   <span class="cm"># OO file path manipulation</span>
+
+logger = logging.<span class="fn">getLogger</span>(<span class="st">"rag_explainer.rag"</span>)
+
+<span class="cm"># ── Lazy-loaded singletons ────────────────────────────</span>
+<span class="cm"># None until first use — avoids cold start at boot</span>
+_embedder      = <span class="kw">None</span>   <span class="cm"># SentenceTransformer (~90MB)</span>
+_chroma_client = <span class="kw">None</span>   <span class="cm"># ChromaDB PersistentClient</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="blue">Standard Library Imports + Lazy Singleton Pattern</h6>
+        <p>All five imports are Python Standard Library — no pip install. Heavy third-party libraries are imported inside functions only when first needed — keeping server startup under 1 second.</p>
+        <div class="insight blue">
+          <strong>📦 Why each module:</strong>
+          <code>re</code> — splits on sentence boundaries using regex lookbehind; sanitises filenames to valid ChromaDB collection names<br>
+          <code>uuid</code> — <code>str(uuid.uuid4())</code> generates unique IDs like <code>"f47ac10b-58cc-4372..."</code> for each stored chunk<br>
+          <code>Path</code> — <code>Path(fp).suffix</code>, <code>Path(fp).name</code>, <code>Path(fp).stat().st_size</code> — cleaner than <code>os.path</code> string manipulation
+        </div>
+        <div class="insight green mt-2">
+          <strong>🔄 Module-level globals — Singleton pattern:</strong>
+          <code>_embedder = None</code> exists once per Python process, shared across all requests. Leading underscore = private convention (like Java's <code>private</code>). Initialised on first use and reused — identical to Java's lazy Singleton: <code>if (instance == null) instance = new X(); return instance;</code>
+        </div>
+        <div class="insight orange mt-2">
+          <strong>📋 Logger name "rag_explainer.rag":</strong>
+          The dotted hierarchy lets <code>logging_config.py</code> silence third-party loggers (chromadb, httpx) while passing all <code>rag_explainer.*</code> loggers through. Every <code>RAG |</code> line appears in the file log without library noise.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 2 -->
+<div class="section-block">
+  <div class="section-label purple"><i class="bi bi-hourglass-split"></i> Block 2 — Lazy Loaders (_get_embedder, _get_chroma)</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">_get_embedder() + _get_chroma()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">_get_embedder</span>(model_name: <span class="tp">str</span>):
+    <span class="kw">global</span> _embedder    <span class="cm"># required to assign module-level var</span>
+    <span class="kw">if</span> _embedder <span class="kw">is None</span>:
+        <span class="kw">from</span> sentence_transformers <span class="kw">import</span> SentenceTransformer
+        t = time.<span class="fn">perf_counter</span>()
+        _embedder = <span class="fn">SentenceTransformer</span>(model_name)
+        logger.<span class="fn">info</span>(
+            <span class="st">"RAG | EMBEDDER READY | model=%s duration_ms=%d"</span>,
+            model_name,
+            <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t) * <span class="num">1000</span>))
+    <span class="kw">return</span> _embedder     <span class="cm"># same instance every time</span>
+
+
+<span class="kw">def</span> <span class="fn">_get_chroma</span>(chroma_path: <span class="tp">str</span>):
+    <span class="kw">global</span> _chroma_client
+    <span class="kw">if</span> _chroma_client <span class="kw">is None</span>:
+        <span class="kw">import</span> chromadb
+        _chroma_client = chromadb.<span class="fn">PersistentClient</span>(
+            path=chroma_path   <span class="cm"># reads/writes vectorstore/ dir</span>
+        )
+        logger.<span class="fn">info</span>(<span class="st">"RAG | CHROMA READY"</span>)
+    <span class="kw">return</span> _chroma_client
+
+
+<span class="cm"># Java Singleton equivalent:</span>
+<span class="cm"># if (instance == null) {</span>
+<span class="cm">#     instance = new SentenceTransformer(model);</span>
+<span class="cm"># }</span>
+<span class="cm"># return instance;</span></pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="purple">Lazy Initialisation — Singleton on First Use</h6>
+        <p>Both functions implement identical lazy singleton logic: check if <code>None</code>, initialise if so, return the singleton. The <code>global</code> keyword is required to assign to a module-level variable from inside a function.</p>
+        <div class="insight purple">
+          <strong>🐍 global keyword — Python scoping (LEGB):</strong>
+          Python resolves names: Local → Enclosing → Global → Built-in. Inside a function, <code>_embedder = SentenceTransformer(...)</code> would create a new <em>local</em> variable — the module-level <code>_embedder</code> would stay <code>None</code>. <code>global _embedder</code> tells Python: "assignments to this name update the module-level variable." Java has no equivalent — class fields are always accessible.
+        </div>
+        <div class="insight green mt-2">
+          <strong>⚡ Why lazy loading matters:</strong>
+          <code>SentenceTransformer("all-MiniLM-L6-v2")</code> loads a 90MB neural network from disk — takes ~4 seconds on Apple Silicon. Loading at import time would stall every server restart. Lazy loading means the model only loads when the first document is uploaded or queried.
+        </div>
+        <div class="insight teal mt-2">
+          <strong>📋 PersistentClient vs in-memory:</strong>
+          <code>chromadb.PersistentClient(path=...)</code> writes to disk in <code>vectorstore/</code>. Unlike <code>chromadb.Client()</code> (lost on restart), Persistent survives restarts — uploaded documents remain indexed without re-uploading.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 3 -->
+<div class="section-block">
+  <div class="section-label green"><i class="bi bi-file-earmark-pdf"></i> Block 3 — Document Parsers (PDF, DOCX, Dispatcher)</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">parse_pdf() + parse_docx() + parse_document()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">parse_pdf</span>(file_path: <span class="tp">str</span>) -> <span class="tp">str</span>:
+    <span class="kw">import</span> PyPDF2                       <span class="cm"># lazy import</span>
+    text_parts = []
+    <span class="kw">with</span> <span class="fn">open</span>(file_path, <span class="st">"rb"</span>) <span class="kw">as</span> f:   <span class="cm"># binary mode</span>
+        reader = PyPDF2.<span class="fn">PdfReader</span>(f)
+        <span class="kw">for</span> page <span class="kw">in</span> reader.pages:
+            text = page.<span class="fn">extract_text</span>() <span class="kw">or</span> <span class="st">""</span>
+            text_parts.<span class="fn">append</span>(text)
+    <span class="kw">return</span> <span class="st">"\n"</span>.<span class="fn">join</span>(text_parts)
+
+
+<span class="kw">def</span> <span class="fn">parse_docx</span>(file_path: <span class="tp">str</span>) -> <span class="tp">str</span>:
+    <span class="kw">from</span> docx <span class="kw">import</span> Document
+    doc        = <span class="fn">Document</span>(file_path)
+    paragraphs = [
+        p.text <span class="kw">for</span> p <span class="kw">in</span> doc.paragraphs
+        <span class="kw">if</span> p.text.<span class="fn">strip</span>()    <span class="cm"># filter empty paragraphs</span>
+    ]
+    <span class="kw">return</span> <span class="st">"\n"</span>.<span class="fn">join</span>(paragraphs)
+
+
+<span class="kw">def</span> <span class="fn">parse_document</span>(file_path: <span class="tp">str</span>) -> <span class="tp">str</span>:
+    ext = Path(file_path).suffix.<span class="fn">lower</span>()
+    t   = time.<span class="fn">perf_counter</span>()
+    logger.<span class="fn">info</span>(
+        <span class="st">"RAG | PARSE START | file=%s ext=%s size_bytes=%d"</span>,
+        Path(file_path).<span class="fn">name</span>, ext,
+        Path(file_path).<span class="fn">stat</span>().st_size
+    )
+    <span class="kw">if</span>   ext == <span class="st">".pdf"</span>:
+        text = <span class="fn">parse_pdf</span>(file_path)
+    <span class="kw">elif</span> ext <span class="kw">in</span> (<span class="st">".docx"</span>, <span class="st">".doc"</span>):
+        text = <span class="fn">parse_docx</span>(file_path)
+    <span class="kw">else</span>:
+        <span class="kw">raise</span> <span class="fn">ValueError</span>(<span class="fn">f</span><span class="st">"Unsupported: {ext}"</span>)
+    logger.<span class="fn">info</span>(
+        <span class="st">"RAG | PARSE DONE | words=%d duration_ms=%d"</span>,
+        <span class="fn">len</span>(text.<span class="fn">split</span>()),
+        <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t) * <span class="num">1000</span>)
+    )
+    <span class="kw">return</span> text</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="green">Document Parsing — PDF, DOCX &amp; Dispatcher</h6>
+        <p><code>parse_document()</code> is the public dispatcher routing to the correct parser by extension. Both parsers return a single plain-text string. All three are private implementation details — only <code>parse_document()</code> is called externally.</p>
+        <div class="insight green">
+          <strong>📄 parse_pdf() — how PyPDF2 extracts text:</strong>
+          PDFs store text as drawing instructions. PyPDF2 reconstructs text page by page. <code>open(path, "rb")</code> — binary mode required for PDFs. <code>page.extract_text() or ""</code> — the <code>or ""</code> handles <code>None</code> returned from scanned image-only pages. All pages joined with newlines.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>🐍 parse_docx() — list comprehension with filter:</strong>
+          <code>[p.text for p in doc.paragraphs if p.text.strip()]</code> is a list comprehension with inline filter. Java stream equivalent: <code>paragraphs.stream().map(P::getText).filter(t -> !t.isBlank()).collect(toList())</code>. <code>.strip()</code> removes whitespace — empty paragraphs evaluate as falsy and are excluded.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>⚠️ Known parsing limitations:</strong>
+          <code>parse_pdf</code> — scanned PDFs (image-only) return empty strings. Needs OCR for those.<br>
+          <code>parse_docx</code> — only body paragraphs extracted. Tables, text boxes, headers, footers are not extracted. A production version handles all these.
+        </div>
+        <div class="insight teal mt-2">
+          <strong>📋 Path(file_path).stat().st_size:</strong>
+          <code>Path.stat()</code> returns file metadata — equivalent to Java NIO's <code>Files.readAttributes(path, BasicFileAttributes.class)</code>. <code>.st_size</code> = size in bytes. Logged before parsing so file size can be correlated with parse duration in log analysis.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 4 -->
+<div class="section-block">
+  <div class="section-label orange"><i class="bi bi-scissors"></i> Block 4 — Sentence-Aware Sliding Window Chunker</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">chunk_text()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">chunk_text</span>(
+        text:       <span class="tp">str</span>,
+        chunk_size: <span class="tp">int</span> = <span class="num">500</span>,  <span class="cm"># max words per chunk</span>
+        overlap:    <span class="tp">int</span> = <span class="num">80</span>   <span class="cm"># shared words between chunks</span>
+) -> <span class="tp">list</span>:
+    t = time.<span class="fn">perf_counter</span>()
+
+    <span class="cm"># Collapse any whitespace run to a single space</span>
+    text = re.<span class="fn">sub</span>(r<span class="st">"\s+"</span>, <span class="st">" "</span>, text).<span class="fn">strip</span>()
+
+    <span class="cm"># Split on sentence end — lookbehind keeps punctuation</span>
+    sentences = re.<span class="fn">split</span>(r<span class="st">'(?&lt;=[.!?])\s+'</span>, text)
+
+    chunks, current, cur_words = [], [], <span class="num">0</span>
+
+    <span class="kw">for</span> sentence <span class="kw">in</span> sentences:
+        words = sentence.<span class="fn">split</span>()
+
+        <span class="kw">if</span> cur_words + <span class="fn">len</span>(words) > chunk_size <span class="kw">and</span> current:
+            chunks.<span class="fn">append</span>(<span class="st">" "</span>.<span class="fn">join</span>(current))
+            <span class="cm"># Start next chunk with last N words (overlap)</span>
+            overlap_words = (
+                current[-overlap:]
+                <span class="kw">if</span> overlap < <span class="fn">len</span>(current)
+                <span class="kw">else</span> current[:]
+            )
+            current   = overlap_words + words
+            cur_words = <span class="fn">len</span>(current)
+        <span class="kw">else</span>:
+            current.<span class="fn">extend</span>(words)
+            cur_words += <span class="fn">len</span>(words)
+
+    <span class="kw">if</span> current:
+        chunks.<span class="fn">append</span>(<span class="st">" "</span>.<span class="fn">join</span>(current))
+
+    result = [c <span class="kw">for</span> c <span class="kw">in</span> chunks <span class="kw">if</span> c.<span class="fn">strip</span>()]
+    logger.<span class="fn">info</span>(
+        <span class="st">"RAG | CHUNK DONE | chunks=%d avg_words=%d ms=%d"</span>,
+        <span class="fn">len</span>(result),
+        <span class="fn">int</span>(<span class="fn">sum</span>(<span class="fn">len</span>(c.<span class="fn">split</span>()) <span class="kw">for</span> c <span class="kw">in</span> result)
+            / <span class="fn">len</span>(result)) <span class="kw">if</span> result <span class="kw">else</span> <span class="num">0</span>,
+        <span class="fn">int</span>((time.<span class="fn">perf_counter</span>() - t) * <span class="num">1000</span>)
+    )
+    <span class="kw">return</span> result</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="orange">Sentence-Aware Sliding Window Chunker</h6>
+        <p>The most algorithmically interesting function. Splits a document into overlapping passages respecting sentence boundaries — never cutting mid-sentence — while adjacent chunks share context via word overlap.</p>
+        <div class="insight orange">
+          <strong>🔬 Regex lookbehind — <code>(?&lt;=[.!?])\s+</code>:</strong>
+          <code>(?&lt;=[.!?])</code> is a zero-width lookbehind — matches a position <em>preceded by</em> sentence-ending punctuation without consuming it. The split happens on whitespace after the punctuation, so the period stays with the sentence. <code>"Hello. Foo bar."</code> → <code>["Hello.", "Foo bar."]</code>. A plain <code>split(".")</code> would lose the punctuation and create empty strings.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>📋 re.sub(r"\s+", " ", text):</strong>
+          <code>\s</code> matches any whitespace (space, tab, newline, carriage return). <code>+</code> = one or more. Collapses any whitespace sequence to a single space. PDFs with multi-column layouts and DOCX with hard line breaks all get normalised before chunking.
+        </div>
+        <div class="insight green mt-2">
+          <strong>✂️ The overlap mechanism — current[-overlap:]:</strong>
+          When a chunk fills up, the next starts with the last 80 words of the previous. A key sentence spanning a boundary exists in both chunks — both are semantically complete when retrieved independently by vector search.
+        </div>
+        <div class="insight teal mt-2">
+          <strong>🐍 Python negative list slicing:</strong>
+          <code>current[-80:]</code> returns the last 80 elements. Java equivalent: <code>list.subList(list.size()-80, list.size())</code>. The guard <code>if overlap &lt; len(current) else current[:]</code> handles chunks smaller than 80 words — <code>current[:]</code> is a full shallow copy.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 5 -->
+<div class="section-block">
+  <div class="section-label red"><i class="bi bi-broadcast"></i> Block 5 — SSE Pipeline Generator &amp; Batch Embedding</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">process_document_sse() — generator + batch embed</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">process_document_sse</span>(
+        file_path, original_filename,
+        chroma_path, embed_model,
+        chunk_size=<span class="num">500</span>, overlap=<span class="num">80</span>):
+
+    <span class="cm"># Nested helper — formats SSE protocol strings</span>
+    <span class="kw">def</span> <span class="fn">sse</span>(event: <span class="tp">str</span>, data: <span class="tp">str</span>):
+        safe = data.<span class="fn">replace</span>(<span class="st">"\n"</span>, <span class="st">" "</span>)  <span class="cm"># \n would break SSE</span>
+        <span class="kw">return</span> <span class="fn">f</span><span class="st">"event: {event}\ndata: {safe}\n\n"</span>
+
+    t_pipeline = time.<span class="fn">perf_counter</span>()
+    <span class="kw">try</span>:
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"📄 Step 1/5 — Parsing…"</span>)
+        raw_text = <span class="fn">parse_document</span>(file_path)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>,
+            <span class="fn">f</span><span class="st">"✅ {len(raw_text.split()):,} words"</span>)
+
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"✂️ Step 2/5 — Chunking…"</span>)
+        chunks = <span class="fn">chunk_text</span>(raw_text, chunk_size, overlap)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="fn">f</span><span class="st">"✅ {len(chunks)} chunks"</span>)
+
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"🧠 Step 3/5 — Loading model…"</span>)
+        embedder = <span class="fn">_get_embedder</span>(embed_model)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"✅ Model ready"</span>)
+
+        <span class="cm"># Embed all chunks in batches of 32</span>
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"⚙️ Step 4/5 — Embedding…"</span>)
+        t_embed, embeddings = time.<span class="fn">perf_counter</span>(), []
+        <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(<span class="num">0</span>, <span class="fn">len</span>(chunks), <span class="num">32</span>):
+            batch = chunks[i: i + <span class="num">32</span>]
+            vecs  = embedder.<span class="fn">encode</span>(
+                batch, show_progress_bar=<span class="kw">False</span>
+            ).<span class="fn">tolist</span>()   <span class="cm"># numpy array → Python list</span>
+            embeddings.<span class="fn">extend</span>(vecs)
+            pct = <span class="fn">min</span>(<span class="num">100</span>, <span class="fn">int</span>(
+                (i + <span class="fn">len</span>(batch)) / <span class="fn">len</span>(chunks) * <span class="num">100</span>))
+            <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>,
+                       <span class="fn">f</span><span class="st">"   Embedding… {pct}%"</span>)
+        <span class="cm"># Step 5 — ChromaDB storage in Block 6</span>
+
+    <span class="kw">except</span> Exception <span class="kw">as</span> exc:
+        logger.<span class="fn">exception</span>(<span class="st">"RAG | PIPELINE ERROR | %s"</span>, exc)
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"error"</span>, <span class="fn">f</span><span class="st">"❌ {exc}"</span>)</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="red">SSE Generator — Orchestrating All 5 Pipeline Steps</h6>
+        <p>The presence of <code>yield</code> makes this a <strong>generator function</strong>. Calling it returns a generator object immediately without executing the body. Flask iterates it via <code>stream_with_context()</code>, flushing each yielded string to the browser as a live SSE event.</p>
+        <div class="insight red">
+          <strong>📡 The nested sse() helper:</strong>
+          <code>data.replace("\n", " ")</code> is critical — SSE protocol uses <code>\n</code> as a field separator and <code>\n\n</code> as event terminator. A literal newline inside <code>data:</code> would split one event into two malformed events at the browser's EventSource parser. Replacing with space keeps the payload on one line.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>🔄 yield before AND after each step:</strong>
+          <code>yield sse("progress", "⚙️ Starting...")</code> before a heavy step tells the browser it's begun. <code>yield sse("progress", "✅ Done")</code> after confirms completion. The admin terminal updates in real time — the user sees a live log rather than a spinner for 30 seconds then sudden completion.
+        </div>
+        <div class="insight green mt-2">
+          <strong>⚙️ range(0, len(chunks), 32) — batch iteration:</strong>
+          Step-3 <code>range</code> produces <code>0, 32, 64...</code> — start index of each batch. <code>chunks[i: i+32]</code> slices 32 items. <code>embedder.encode(batch).tolist()</code> runs the neural network. <code>.tolist()</code> converts numpy array (shape 32×384) to Python list of lists — ChromaDB requires plain Python lists.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>🛡️ logger.exception() in except:</strong>
+          Unlike <code>logger.error()</code>, <code>logger.exception()</code> automatically appends the full Python stack trace of the current exception — only valid inside an <code>except</code> block. Java equivalent: <code>log.error("msg", throwable)</code> with SLF4J.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 6 -->
+<div class="section-block">
+  <div class="section-label dark"><i class="bi bi-database-fill"></i> Block 6 — ChromaDB Collection Storage (Step 5)</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">Step 5 inside process_document_sse()</span>
+        </div>
+        <pre>        <span class="cm"># ── Step 5: Store in ChromaDB ──────────────────</span>
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"progress"</span>, <span class="st">"🗄️ Step 5/5 — Storing…"</span>)
+        client = <span class="fn">_get_chroma</span>(chroma_path)
+
+        <span class="cm"># "My Report (2024).pdf" → "My_Report__2024_"</span>
+        collection_name = re.<span class="fn">sub</span>(
+            r<span class="st">"[^a-zA-Z0-9_-]"</span>, <span class="st">"_"</span>,
+            Path(original_filename).stem
+        )[:<span class="num">60</span>]               <span class="cm"># ChromaDB max name length</span>
+
+        <span class="cm"># Delete-then-create → idempotent re-upload</span>
+        <span class="kw">try</span>:
+            client.<span class="fn">delete_collection</span>(collection_name)
+        <span class="kw">except</span> Exception:
+            <span class="kw">pass</span>             <span class="cm"># first upload — doesn't exist yet</span>
+
+        collection = client.<span class="fn">create_collection</span>(
+            name=collection_name,
+            metadata={
+                <span class="st">"source"</span>:     original_filename,
+                <span class="st">"hnsw:space"</span>: <span class="st">"cosine"</span>
+            }
+        )
+
+        ids = [<span class="fn">str</span>(uuid.<span class="fn">uuid4</span>()) <span class="kw">for</span> _ <span class="kw">in</span> chunks]
+        metas = [
+            {<span class="st">"source"</span>: original_filename,
+             <span class="st">"chunk_index"</span>: i}
+            <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(<span class="fn">len</span>(chunks))
+        ]
+        collection.<span class="fn">add</span>(
+            documents=chunks,
+            embeddings=embeddings,
+            ids=ids,
+            metadatas=metas
+        )
+        <span class="kw">yield</span> <span class="fn">sse</span>(<span class="st">"done"</span>,
+            <span class="fn">f</span><span class="st">"🎉 {original_filename} indexed!"</span>)</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="dark">ChromaDB Collection Creation &amp; Bulk Insert</h6>
+        <p>Creates one ChromaDB collection per document and bulk-inserts all chunks, their 384-dim vectors, unique IDs, and metadata in a single operation.</p>
+        <div class="insight teal">
+          <strong>📋 re.sub("[^a-zA-Z0-9_-]", "_", stem)[:60]:</strong>
+          <code>[^...]</code> is a negated character class — matches any character NOT in the set. Every character that isn't alphanumeric, underscore, or hyphen becomes <code>_</code>. ChromaDB requires collection names to match this pattern. <code>Path.stem</code> strips the extension first. <code>[:60]</code> truncates to ChromaDB's max name length.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>🔄 Delete-then-create — idempotent re-uploads:</strong>
+          If the same document is re-uploaded, stale vectors must be removed first. <code>try/except pass</code> silently ignores failure when the collection doesn't exist (first upload). Makes re-uploads safe — always produces a clean, current index with no stale chunks.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>📐 "hnsw:space": "cosine":</strong>
+          Sets the ANN distance metric at collection creation — cannot change later. <code>cosine</code> measures angle between vectors, ignoring magnitude — ideal for text where the same concept in a short or long sentence should match equally. <code>l2</code> (euclidean) and <code>ip</code> (dot product) favour longer texts.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🐍 _ as throwaway variable:</strong>
+          <code>[str(uuid.uuid4()) for _ in chunks]</code> — <code>_</code> is Python's convention for "loop variable whose value I don't need." Generates one UUID per chunk without an index counter. Java stream: <code>chunks.stream().map(c -> UUID.randomUUID().toString()).collect(toList())</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCK 7 -->
+<div class="section-block">
+  <div class="section-label dkgreen"><i class="bi bi-search"></i> Block 7 — Query &amp; ANN Vector Retrieval</div>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-6">
+      <div class="code-panel h-100">
+        <div class="code-panel-header">
+          <div class="code-panel-dot" style="background:#ff5f57;"></div>
+          <div class="code-panel-dot" style="background:#ffbd2e;"></div>
+          <div class="code-panel-dot" style="background:#28c840;"></div>
+          <span class="code-panel-filename">list_collections() + retrieve_context()</span>
+        </div>
+        <pre><span class="kw">def</span> <span class="fn">list_collections</span>(chroma_path: <span class="tp">str</span>) -> <span class="tp">list</span>:
+    <span class="kw">try</span>:
+        <span class="cm"># v0.6+ returns list[str] directly</span>
+        <span class="cm"># v0.5  returned list[Collection] — breaking change!</span>
+        <span class="kw">return</span> <span class="fn">_get_chroma</span>(chroma_path).<span class="fn">list_collections</span>()
+    <span class="kw">except</span> Exception <span class="kw">as</span> exc:
+        logger.<span class="fn">error</span>(<span class="st">"RAG | LIST COLLECTIONS ERROR | %s"</span>, exc)
+        <span class="kw">return</span> []
+
+
+<span class="kw">def</span> <span class="fn">retrieve_context</span>(
+        query, chroma_path, embed_model,
+        collection_name=<span class="kw">None</span>, top_k=<span class="num">5</span>) -> <span class="tp">list</span>:
+
+    client   = <span class="fn">_get_chroma</span>(chroma_path)
+    embedder = <span class="fn">_get_embedder</span>(embed_model)
+
+    <span class="cm"># SAME model as ingestion — mandatory, same vector space</span>
+    q_vec = embedder.<span class="fn">encode</span>(
+        [query], show_progress_bar=<span class="kw">False</span>
+    ).<span class="fn">tolist</span>()
+
+    col_names = (
+        [collection_name] <span class="kw">if</span> collection_name
+        <span class="kw">else</span> client.<span class="fn">list_collections</span>()
+    )
+
+    all_results = []
+    <span class="kw">for</span> name <span class="kw">in</span> col_names:
+        <span class="kw">try</span>:
+            col = client.<span class="fn">get_collection</span>(name)
+            <span class="kw">if</span> col.<span class="fn">count</span>() == <span class="num">0</span>: <span class="kw">continue</span>
+            res   = col.<span class="fn">query</span>(
+                query_embeddings=q_vec,
+                n_results=<span class="fn">min</span>(top_k, col.<span class="fn">count</span>()))
+            docs  = res.<span class="fn">get</span>(<span class="st">"documents"</span>, [[]])[<span class="num">0</span>]
+            dists = res.<span class="fn">get</span>(<span class="st">"distances"</span>,  [[]])[<span class="num">0</span>]
+            <span class="kw">for</span> doc, dist <span class="kw">in</span> <span class="fn">zip</span>(docs, dists):
+                all_results.<span class="fn">append</span>((dist, doc))
+        <span class="kw">except</span> Exception <span class="kw">as</span> e:
+            logger.<span class="fn">warning</span>(
+                <span class="st">"RAG | RETRIEVE ERROR | collection=%s"</span>,
+                name)
+
+    <span class="cm"># Sort ascending — lowest cosine distance = most similar</span>
+    all_results.<span class="fn">sort</span>(key=<span class="kw">lambda</span> x: x[<span class="num">0</span>])
+
+    <span class="cm"># Unpack tuples — discard distances, return text only</span>
+    <span class="kw">return</span> [doc <span class="kw">for</span> _, doc <span class="kw">in</span> all_results[:top_k]]</pre>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="exp-panel h-100">
+        <h6 class="dkgreen">Collection Listing &amp; ANN Vector Retrieval</h6>
+        <p><code>list_collections()</code> returns collection names for sidebar selectors. <code>retrieve_context()</code> is the query-time RAG function — embeds the user's question and finds the most semantically similar document chunks via cosine ANN search.</p>
+        <div class="insight teal">
+          <strong>⚠️ ChromaDB v0.6 breaking change:</strong>
+          In v0.5, <code>list_collections()</code> returned <code>list[Collection]</code> — iterating required <code>[c.name for c in cols]</code>. In v0.6+, it returns <code>list[str]</code> directly. Calling <code>.name</code> on a string raises <code>NotImplementedError</code>. This broke the app during testing — the fix was removing the <code>.name</code> access. This is why <code>requirements.txt</code> pins <code>chromadb==0.6.3</code>.
+        </div>
+        <div class="insight blue mt-2">
+          <strong>🔍 embedder.encode([query]).tolist():</strong>
+          Query wrapped in a list because the model processes batches — returns numpy array shape <code>(1, 384)</code>. <code>.tolist()</code> converts to <code>[[0.23, -0.14, ...]]</code>. Using the same model as ingestion is mandatory — both must map text into the same 384-dimensional vector space. Different models = different coordinate systems = meaningless similarity scores.
+        </div>
+        <div class="insight green mt-2">
+          <strong>🐍 Lambda sort + tuple unpacking:</strong>
+          <code>sort(key=lambda x: x[0])</code> — sorts by cosine distance (first tuple element). Java: <code>Comparator.comparing(Pair::getFirst)</code>. <code>[doc for _, doc in all_results[:top_k]]</code> — <code>_</code> discards the distance, keeping only text. Python tuple unpacking destructures <code>(dist, doc)</code> tuples into two variables per iteration.
+        </div>
+        <div class="insight orange mt-2">
+          <strong>📋 min(top_k, col.count()) + [[]] default:</strong>
+          ChromaDB raises if you request more results than items in the collection. <code>min(top_k, col.count())</code> caps the request. <code>res.get("documents", [[]])[0]</code> — <code>[[]]</code> default handles empty results: <code>[][0]</code> would raise <code>IndexError</code> but <code>[[]][0]</code> returns <code>[]</code> safely.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="height:1.5rem;"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.screenshot-img').forEach(img => {
+  img.addEventListener('click', function() { this.classList.toggle('zoomed'); });
+});
+</script>
+{% endblock %}

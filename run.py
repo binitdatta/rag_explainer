@@ -11,7 +11,7 @@ configure_logging(log_dir=os.path.join(os.path.dirname(__file__), "logs"))
 def create_app():
     app = Flask(__name__, template_folder="app/templates", static_folder="app/static")
 
-    app.config["SECRET_KEY"]              = os.getenv("SECRET_KEY", "rag-explainer-dev-secret-key-fixed")
+    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "rag-explainer-dev-secret-key-fixed")
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SECURE"]   = False
@@ -37,7 +37,16 @@ def create_app():
     from app.routes.chat  import chat_bp
     from app.routes.iam import iam_bp
     from app.routes.app_explained import app_explained_bp
+    from app.routes.auth_explained import auth_explained_bp
+    from app.routes.rag_explained import rag_explained_bp
+    app.register_blueprint(rag_explained_bp)
+    from app.routes.admin_explained import admin_explained_bp
+    app.register_blueprint(admin_explained_bp)
+    from app.routes.chat_explained import chat_explained_bp
+    app.register_blueprint(chat_explained_bp)
+
     from app.routes.faq import faq_bp
+    app.register_blueprint(faq_bp)
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(home_bp)
@@ -45,7 +54,7 @@ def create_app():
     app.register_blueprint(chat_bp)
     app.register_blueprint(iam_bp)
     app.register_blueprint(app_explained_bp)
-    app.register_blueprint(faq_bp)
+    app.register_blueprint(auth_explained_bp)
 
     return app
 
